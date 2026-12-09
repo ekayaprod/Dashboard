@@ -267,4 +267,139 @@ test.describe('Microsoft Edge Sidebar MPA Suite', () => {
 
     expect(errors).toEqual([]);
   });
+
+  test('Dashboard: add and delete shortcuts (including legacy numeric IDs) with modal closing and persistence', async ({ page }) => {
+    const errors = attachErrorCollectors(page);
+
+    await page.addInitScript(() => {
+      if (!localStorage.getItem('dashboard_state_v5')) {
+        localStorage.setItem('dashboard_state_v5', JSON.stringify({
+          version: '6.3.1',
+          apps: [],
+          notes: [{ id: 'note-1', title: 'Notes', content: '' }],
+          shortcuts: [
+            { id: 1710000000001, name: 'Legacy Numeric', url: 'https://legacy.example.com' },
+            { name: 'No ID Shortcut', url: 'https://noid.example.com' },
+          ],
+          ui: { selectedAppId: null },
+        }));
+      }
+    });
+
+    await page.goto('/dashboard.html');
+    await expect(page.locator('#shortcuts-container .shortcut-item')).toHaveCount(2);
+
+    // Add a new shortcut via modal and verify modal closes automatically
+    await page.locator('#add-shortcut-btn-menu').click();
+    await expect(page.locator('#modal-overlay')).toBeVisible();
+    await page.locator('#shortcut-name').fill('Q&A Portal');
+    await page.locator('#shortcut-url').fill('https://qa.example.com');
+    await page.locator('#modal-content button', { hasText: 'Add' }).click();
+
+    await expect.poll(async () => page.evaluate(() => document.getElementById('modal-overlay').open)).toBe(false);
+    await expect(page.locator('#shortcuts-container .shortcut-item')).toHaveCount(3);
+    await expect(page.locator('#shortcuts-container')).toContainText('Q&A Portal');
+    await expect(page.locator('#shortcuts-container')).not.toContainText('Q&amp;A');
+
+    // Delete newly added shortcut, legacy numeric-ID shortcut, and missing-ID shortcut
+    await page.locator('#shortcuts-container .shortcut-item', { hasText: 'Q&A Portal' }).locator('.delete-btn').click();
+    await expect(page.locator('#shortcuts-container .shortcut-item')).toHaveCount(2);
+
+    await page.locator('#shortcuts-container .shortcut-item', { hasText: 'Legacy Numeric' }).locator('.delete-btn').click();
+    await expect(page.locator('#shortcuts-container .shortcut-item')).toHaveCount(1);
+
+    await page.locator('#shortcuts-container .shortcut-item', { hasText: 'No ID Shortcut' }).locator('.delete-btn').click();
+    await expect(page.locator('#shortcuts-container .shortcut-item')).toHaveCount(0);
+
+    // Verify deletions persist after reload
+    await page.reload();
+    await expect(page.locator('#shortcuts-container .shortcut-item')).toHaveCount(0);
+
+    expect(errors).toEqual([]);
+  });
+
+  test('Calculator: Schedule dropdown fits cleanly without vertical crushing on a 360x600 laptop Edge Sidebar', async ({ page }) => {
+    const errors = attachErrorCollectors(page);
+    await page.setViewportSize({ width: 360, height: 600 });
+
+    await page.goto('/calculator.html');
+    await expect(page.locator('#targets-grid .target-card').first()).toBeVisible();
+
+    await page.locator('#schedule-header').click();
+    await expect(page.locator('#schedule-header')).toHaveAttribute('aria-expanded', 'true');
+    await page.waitForTimeout(300);
+
+    const metrics = await page.evaluate(() => {
+      const ids = ['shiftStart', 'shiftEnd', 'breakTime', 'btnResetData'];
+      const rects = Object.fromEntries(ids.map((id) => {
+        const r = document.getElementById(id).getBoundingClientRect();
+        return [id, { top: r.top, bottom: r.bottom, height: r.height }];
+      }));
+      const scheduleAccordion = document.getElementById('schedule-header').closest('.accordion');
+      return {
+        innerHeight: window.innerHeight,
+        accordionCrushed: scheduleAccordion.scrollHeight > scheduleAccordion.clientHeight + 2,
+        rects,
+      };
+    });
+
+    expect(metrics.accordionCrushed).toBe(false);
+    for (const key of ['shiftStart', 'shiftEnd', 'breakTime', 'btnResetData']) {
+      expect(metrics.rects[key].height, `${key} height`).toBeGreaterThanOrEqual(24);
+      expect(metrics.rects[key].bottom, `${key} inside viewport`).toBeLessThanOrEqual(metrics.innerHeight);
+    }
+
+    await page.locator('#shiftStart').selectOption('09:00');
+    await expect(page.locator('#shiftStart')).toHaveValue('09:00');
+
+    expect(errors).toEqual([]);
+  });
+
+  test('Dashboard: notepad fits completely inside a 360x600 Edge Sidebar with 11 shortcuts + selected app + long note without page scrolling', async ({ page }) => {
+    const errors = attachErrorCollectors(page);
+    await page.setViewportSize({ width: 360, height: 600 });
+
+    await page.addInitScript(() => {
+      const shortcuts = Array.from({ length: 11 }, (_, i) => ({
+        id: `sc-${i + 1}`,
+        name: `Shortcut ${i + 1}`,
+        url: `https://example.com/${i + 1}`,
+      }));
+      const longNote = Array.from({ length: 25 }, (_, i) => `Line ${i + 1}: ticket follow-up note`).join('\n');
+      localStorage.setItem('dashboard_state_v5', JSON.stringify({
+        version: '6.3.1',
+        apps: [{ id: 'app-1', name: 'eCIS', urls: 'https://intraapps.example.com', escalation: 'Line 1\nLine 2\nLine 3' }],
+        notes: [{ id: 'note-1', title: 'Notes', content: longNote }],
+        shortcuts,
+        ui: { selectedAppId: 'app-1', activeNoteId: 'note-1' },
+      }));
+    });
+
+    await page.goto('/dashboard.html');
+    await expect(page.locator('#shortcuts-container .shortcut-item')).toHaveCount(11);
+    await expect(page.locator('#notepad-editor')).toBeVisible();
+
+    const layout = await page.evaluate(() => {
+      const main = document.querySelector('.main-content');
+      const editor = document.getElementById('notepad-editor');
+      const rect = editor.getBoundingClientRect();
+      return {
+        innerHeight: window.innerHeight,
+        pageScrollable: main.scrollHeight > main.clientHeight + 1,
+        docScrollable: document.documentElement.scrollHeight > window.innerHeight + 1,
+        editorTop: rect.top,
+        editorBottom: rect.bottom,
+        editorHeight: rect.height,
+        editorInternallyScrollable: editor.scrollHeight > editor.clientHeight,
+      };
+    });
+
+    expect(layout.pageScrollable).toBe(false);
+    expect(layout.docScrollable).toBe(false);
+    expect(layout.editorHeight).toBeGreaterThanOrEqual(90);
+    expect(layout.editorBottom).toBeLessThanOrEqual(layout.innerHeight);
+    expect(layout.editorInternallyScrollable).toBe(true);
+
+    expect(errors).toEqual([]);
+  });
 });

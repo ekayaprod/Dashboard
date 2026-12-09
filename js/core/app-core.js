@@ -121,10 +121,11 @@ const DataHelpers = Object.freeze({
      * @returns {Object|null} The found item or null.
      */
     findById: (state, collectionType, id) => {
-        if (!id || !state || !Array.isArray(state[collectionType])) {
+        if (id === null || id === undefined || id === '' || !state || !Array.isArray(state[collectionType])) {
             return null;
         }
-        return state[collectionType].find(item => item.id === id) || null;
+        const targetId = String(id);
+        return state[collectionType].find(item => item && String(item.id) === targetId) || null;
     }
 });
 
@@ -545,7 +546,7 @@ const UIUtils = (() => {
             if (idx === 0) btn.autofocus = true;
             btn.onclick = () => {
                 if (action.callback) {
-                    if (!action.callback()) return;
+                    if (action.callback() === false) return;
                 }
                 _hideModal();
             };
@@ -572,6 +573,7 @@ const UIUtils = (() => {
         if (focusElementId) {
             setTimeout(() => document.getElementById(focusElementId)?.focus(), 100);
         }
+        return false;
     };
 
     /**

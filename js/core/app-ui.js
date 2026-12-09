@@ -232,7 +232,6 @@ const NotepadManager = (() => {
             DOMElements.notepadEditor.value = '';
             DOMElements.notepadEditor.disabled = true;
         }
-        DOMHelpers.triggerTextareaResize(DOMElements.notepadEditor);
         DOMElements.deleteNoteBtn.disabled = !hasNotes;
         DOMElements.renameNoteBtn.disabled = !hasNotes;
     };
@@ -259,7 +258,6 @@ const NotepadManager = (() => {
 
             const note = DataHelpers.findById(state, 'notes', activeNoteId);
             DOMElements.notepadEditor.value = note ? note.content : '';
-            DOMHelpers.triggerTextareaResize(DOMElements.notepadEditor);
         });
 
         const debouncedUpdate = UIUtils.debounce(() => {
@@ -349,8 +347,6 @@ const NotepadManager = (() => {
             state = config.state;
             saveState = config.saveState;
 
-            DOMHelpers.setupTextareaAutoResize(DOMElements.notepadEditor);
-
             DOMElements.newNoteBtn.innerHTML = UIUtils.SVGIcons.plus;
             DOMElements.renameNoteBtn.innerHTML = UIUtils.SVGIcons.pencil;
             DOMElements.deleteNoteBtn.innerHTML = UIUtils.SVGIcons.trash;
@@ -358,7 +354,8 @@ const NotepadManager = (() => {
             attachListeners();
 
             if (!DataHelpers.hasItems(state, 'notes')) {
-                DataHelpers.getCollection(state, 'notes').push({ id: crypto.randomUUID(), title: 'My Scratchpad', content: '' });
+                if (!Array.isArray(state.notes)) state.notes = [];
+                state.notes.push({ id: crypto.randomUUID(), title: 'My Scratchpad', content: '' });
                 saveState();
             }
 
@@ -373,14 +370,18 @@ const NotepadManager = (() => {
 const QuickListManager = (() => {
     let config;
     let container;
+    let boundContainer = null;
+    let boundAddBtn = null;
+    let boundAddHandler = null;
 
-    const createItemElement = (item) => {
+    const createItemElement = (item, index) => {
         const div = document.createElement('div');
         div.className = 'shortcut-item';
-        div.dataset.id = item.id;
-        
-        const rawName = config.getItemName(item);
-        const name = UIUtils.escapeHTML(rawName);
+        const normalizedId = item && item.id !== undefined && item.id !== null ? String(item.id) : '';
+        div.dataset.id = normalizedId;
+        div.dataset.index = String(index);
+
+        const rawName = String(config.getItemName(item) ?? '');
         let nameElement;
 
         const href = config.getItemHref ? config.getItemHref(item) : null;
@@ -389,11 +390,12 @@ const QuickListManager = (() => {
             nameElement.href = href;
             nameElement.target = '_blank';
             nameElement.rel = 'noopener noreferrer';
-            nameElement.textContent = name;
+            nameElement.textContent = rawName;
         } else {
             nameElement = document.createElement('button');
+            nameElement.type = 'button';
             nameElement.className = 'quick-action-btn';
-            nameElement.textContent = name;
+            nameElement.textContent = rawName;
             nameElement.style.all = 'unset';
             nameElement.style.color = 'var(--primary-color)';
             nameElement.style.textDecoration = 'none';
@@ -401,16 +403,17 @@ const QuickListManager = (() => {
             nameElement.style.overflow = 'hidden';
             nameElement.style.textOverflow = 'ellipsis';
             nameElement.style.flexGrow = '1';
-            nameElement.style.fontSize = '0.9rem';
+            nameElement.style.fontSize = '0.78rem';
             nameElement.style.cursor = 'pointer';
         }
 
         const deleteBtn = document.createElement('button');
+        deleteBtn.type = 'button';
         deleteBtn.className = 'icon-btn delete-btn';
         deleteBtn.title = 'Delete';
         deleteBtn.setAttribute('aria-label', `Delete ${rawName}`);
         deleteBtn.innerHTML = UIUtils.SVGIcons.trash;
-        deleteBtn.dataset.id = item.id;
+        deleteBtn.dataset.id = normalizedId;
 
         div.appendChild(nameElement);
         div.appendChild(deleteBtn);
@@ -431,18 +434,24 @@ const QuickListManager = (() => {
         if (!itemElement) return;
 
         const id = itemElement.dataset.id;
-        const item = config.items.find(i => i.id === id);
+        let item = id !== ''
+            ? config.items.find(i => i && i.id !== undefined && i.id !== null && String(i.id) === id)
+            : undefined;
+        if (!item && itemElement.dataset.index !== undefined) {
+            item = config.items[Number(itemElement.dataset.index)];
+        }
         if (!item) return;
 
         const deleteBtn = e.target.closest('.delete-btn');
         if (deleteBtn) {
             e.preventDefault();
+            e.stopPropagation();
             config.onDeleteClick(item, render);
             return;
         }
 
         const actionBtn = e.target.closest('.quick-action-btn');
-        if (actionBtn) {
+        if (actionBtn && config.onItemClick) {
             e.preventDefault();
             config.onItemClick(item);
             return;
@@ -459,15 +468,27 @@ const QuickListManager = (() => {
                 return;
             }
 
+            if (boundContainer) {
+                boundContainer.removeEventListener('click', handleContainerClick);
+            }
             container.replaceChildren();
             container.addEventListener('click', handleContainerClick);
-            
+            boundContainer = container;
+
+            if (boundAddBtn && boundAddHandler) {
+                boundAddBtn.removeEventListener('click', boundAddHandler);
+                boundAddBtn = null;
+                boundAddHandler = null;
+            }
+
             if (config.addNewButtonId && config.onAddNewClick) {
                 const addBtn = document.getElementById(config.addNewButtonId);
                 if (addBtn) {
-                    addBtn.addEventListener('click', () => {
+                    boundAddBtn = addBtn;
+                    boundAddHandler = () => {
                         config.onAddNewClick(render);
-                    });
+                    };
+                    addBtn.addEventListener('click', boundAddHandler);
                 }
             }
             render();

@@ -16,46 +16,47 @@
             gap: 0;
         }
         .main-content {
-            padding: 0.5rem;
-            gap: 0.5rem;
+            padding: 0.35rem;
+            gap: 0.35rem;
         }
         .accordion {
-            margin-bottom: 0.4rem;
+            margin-bottom: 0;
         }
         /* Results Section - Status & Analysis */
         .results-section {
+            flex-shrink: 0;
             background: linear-gradient(145deg, var(--glass-grad-start), var(--glass-grad-end));
             backdrop-filter: blur(10px);
             -webkit-backdrop-filter: blur(10px);
             border: 1px solid var(--glass-border);
-            border-radius: 1rem;
-            padding: 1rem;
-            margin-top: 0.5rem;
+            border-radius: var(--border-radius);
+            padding: 0.65rem;
+            margin-top: 0;
             box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05), 0 2px 4px -1px rgba(0, 0, 0, 0.03);
             transition: box-shadow 0.3s ease-in-out, transform 0.3s ease-in-out;
         }
 
         @media (prefers-reduced-motion: no-preference) {
             .results-section:hover {
-                transform: translateY(-2px);
+                transform: translateY(-1px);
                 box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
             }
         }
         .results-header {
-            font-size: 0.9rem;
+            font-size: 0.85rem;
             font-weight: 600;
-            margin-bottom: 0.5rem;
+            margin-bottom: 0.35rem;
             color: var(--text-color);
             display: flex;
             justify-content: space-between;
         }
         .subtle-footer-stats {
-            margin-top: 8px;
-            padding-top: 8px;
+            margin-top: 6px;
+            padding-top: 6px;
             border-top: 1px dashed var(--border-color);
             display: flex;
             justify-content: space-between;
-            font-size: 0.75rem;
+            font-size: 0.72rem;
             color: var(--subtle-text);
         }
         
@@ -104,7 +105,9 @@
 
         .target-card {
             transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-            border-radius: 1rem;
+            border-radius: var(--border-radius);
+            padding: 0.45rem 0.3rem;
+            min-height: 76px;
             background: linear-gradient(145deg, var(--glass-grad-start), var(--glass-grad-end));
             backdrop-filter: blur(10px);
             -webkit-backdrop-filter: blur(10px);
@@ -118,11 +121,6 @@
         }
         .target-card:active {
             transform: scale(0.95);
-        }
-        @media (max-width: 480px) {
-            .target-card {
-                padding: 0;
-            }
         }
 
     </style>

@@ -243,7 +243,6 @@ body {
 /* Layout Containers */
 .app-container {
     flex: 1;
-    height: 100%;
     min-height: 0;
     display: flex;
     flex-direction: column;
@@ -262,20 +261,21 @@ body {
     display: flex;
     flex-direction: column;
     overflow: hidden;
-    flex-grow: 1;
+    flex: 1;
+    min-height: 0;
     position: relative;
     transition: box-shadow 0.3s ease-in-out;
     container-type: inline-size;
     container-name: sidebar;
 }
 
-/* Shared Edge Sidebar Guard: keep controls compact (32px) with consistent focus rings */
+/* Shared Edge Sidebar Guard: keep controls compact (desktop density) with consistent focus rings */
 .form-control, .btn, .btn-icon, .icon-btn, select, input, textarea {
-    min-height: 32px;
+    min-height: 28px;
 }
 
 .btn-icon, .icon-btn {
-    min-width: 32px;
+    min-width: 26px;
 }
 
 :focus-visible {
@@ -306,9 +306,10 @@ body {
 
 .main-content {
     padding: var(--spacing-lg);
-    overflow-y: auto; 
-    flex-grow: 1;
-    display: flex; 
+    overflow-y: auto;
+    flex: 1;
+    min-height: 0;
+    display: flex;
     flex-direction: column;
     gap: 0.5rem;
 }
@@ -356,18 +357,18 @@ a:active { opacity: 0.8; }
 .form-help { font-size: 0.75rem; color: var(--subtle-text); margin-top: 0.25rem; }
 
 .form-control {
-    width: 100%; 
-    box-sizing: border-box; 
-    font-size: 0.85rem;
-    min-height: 44px; /* Accessible Touch Target */
-    padding: 0.3rem 0.5rem; /* Compact padding */
+    width: 100%;
+    box-sizing: border-box;
+    font-size: 0.8rem;
+    min-height: 28px;
+    padding: 0.2rem 0.45rem;
     border-radius: var(--border-radius);
-    border: 1px solid var(--input-border); 
+    border: 1px solid var(--input-border);
     background-color: var(--input-bg);
     color: var(--text-color);
     font-family: inherit;
     box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.05);
-    transition: all 0.3s ease-in-out;
+    transition: all 0.2s ease-in-out;
 }
 .form-control::placeholder { color: var(--subtle-text); opacity: 0.8; }
 .form-control:focus-visible {
@@ -382,21 +383,21 @@ a:active { opacity: 0.8; }
 }
 textarea.form-control {
     resize: none;
-    min-height: 40px;
-    line-height: 1.5;
+    min-height: 36px;
+    line-height: 1.45;
 }
 
 /* Sidebar Labels */
 .sidebar-label {
     display: block;
-    font-size: 0.75rem; /* Smaller labels */
+    font-size: 0.72rem;
     color: var(--subtle-text);
     margin-bottom: 2px;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
     font-weight: 500;
-    letter-spacing: 0.025em;
+    letter-spacing: 0.02em;
 }
 
 /* Buttons (Desktop Edge Sidebar Compact) */
@@ -493,7 +494,7 @@ textarea.form-control {
 .btn-icon, .icon-btn {
     background: none;
     border: none;
-    padding: 0.4rem;
+    padding: 0.25rem;
     border-radius: 50%;
     color: var(--subtle-text);
     cursor: pointer;
@@ -501,9 +502,9 @@ textarea.form-control {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    transition: all 0.3s ease-in-out;
-    min-height: 44px;
-    min-width: 44px;
+    transition: all 0.2s ease-in-out;
+    min-height: 26px;
+    min-width: 26px;
 }
 .btn-icon:hover, .icon-btn:hover {
     background-color: var(--info-bg);
@@ -512,26 +513,26 @@ textarea.form-control {
 }
 .btn-icon:active, .icon-btn:active { transform: scale(0.95); }
 .btn-icon:focus-visible, .icon-btn:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--bg-color), 0 0 0 4px var(--primary-color); border-radius: 2px; }
-.btn-icon svg, .icon-btn svg { width: 16px; height: 16px; }
+.btn-icon svg, .icon-btn svg { width: 15px; height: 15px; }
 
-.button-group { display: flex; gap: 0.5rem; flex-wrap: wrap; align-items: center; }
+.button-group { display: flex; gap: 0.4rem; flex-wrap: wrap; align-items: center; }
 
 /* Grid Utilities */
 .grid-2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: var(--spacing-sm); }
-.grid-2-tight { display: grid; grid-template-columns: repeat(2, 1fr); gap: 0.5rem; }
+.grid-2-tight { display: grid; grid-template-columns: repeat(2, 1fr); gap: 0.4rem; }
 
 /* Responsive Grid for Sidebar */
 .compact-grid-2 {
     display: grid;
     grid-template-columns: repeat(2, 1fr);
-    gap: 0.5rem;
+    gap: 0.4rem;
     align-items: end;
 }
 
 .compact-grid-row {
     display: grid;
     grid-template-columns: 1fr auto;
-    gap: 0.5rem;
+    gap: 0.4rem;
     align-items: end;
 }
 
@@ -539,13 +540,14 @@ textarea.form-control {
 .accordion {
     display: flex;
     flex-direction: column;
+    flex-shrink: 0;
     background: linear-gradient(145deg, rgba(255, 255, 255, 0.4), rgba(255, 255, 255, 0.1));
     backdrop-filter: blur(10px);
     -webkit-backdrop-filter: blur(10px);
     border: 1px solid rgba(226, 232, 240, 0.6);
     border-radius: var(--border-radius);
     overflow: hidden;
-    margin-bottom: 0.5rem;
+    margin-bottom: 0.4rem;
     transition: flex-grow 0.3s ease, box-shadow 0.2s;
 }
 
@@ -1361,18 +1363,29 @@ dialog.modal-overlay[open]::backdrop {
 .mailto-page .main-content {
     overflow: hidden;
 }
+.mailto-page #library-section.expanded,
 .mailto-page #editor-section.expanded {
-    flex-grow: 1;
+    flex: 1 1 0;
     display: flex;
     flex-direction: column;
     min-height: 0;
 }
+.mailto-page #library-section.expanded .accordion-content,
 .mailto-page #editor-section.expanded .accordion-content {
-    flex-grow: 1;
+    flex: 1 1 0;
     display: flex;
     flex-direction: column;
+    min-height: 0;
     overflow: hidden;
     padding-bottom: 0;
+}
+.mailto-page #library-section.expanded .accordion-inner,
+.mailto-page #editor-section.expanded .accordion-inner {
+    flex: 1 1 0;
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    overflow-y: auto;
 }
 .mailto-page .editor-container {
     overflow-y: hidden; /* Changed to hidden so internal scroll works */
@@ -1512,9 +1525,9 @@ dialog.modal-overlay[open]::backdrop {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    min-height: 44px;
-    min-width: 44px;
-    padding: 0.25rem 0.5rem;
+    min-height: 28px;
+    min-width: auto;
+    padding: 0.2rem 0.45rem;
     border-radius: var(--border-radius-sm);
     transition: all 0.3s ease-in-out;
     text-decoration: none;

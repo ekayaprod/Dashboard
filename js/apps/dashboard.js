@@ -61,16 +61,17 @@ function initializePage() {
      * Uses the global `QuickListManager` to render shortcuts and handle add/delete actions.
      */
     const initQuickList = () => {
+        if (!Array.isArray(state.shortcuts)) state.shortcuts = [];
         QuickListManager.init({
             container: DOMElements.shortcutsContainer,
-            items: DataHelpers.getCollection(state, 'shortcuts'),
+            items: state.shortcuts,
             emptyMessage: "No shortcuts found. Add one from the Actions menu.",
             getItemName: (item) => item.name,
             getItemHref: (item) => item.url,
             onDeleteClick: (item, renderCallback) => {
                 UIPatterns.confirmDelete('Shortcut', item.name, () => {
-                    const shortcuts = DataHelpers.getCollection(state, 'shortcuts');
-                    const itemIndex = shortcuts.findIndex(s => s.id === item.id);
+                    const shortcuts = state.shortcuts;
+                    const itemIndex = shortcuts.findIndex(s => s === item || (s && String(s.id) === String(item.id)));
                     if (itemIndex > -1) {
                         shortcuts.splice(itemIndex, 1);
                         saveState();
@@ -87,12 +88,13 @@ function initializePage() {
                         label: 'Add', class: 'btn-primary', callback: () => {
                             const nameInput = document.getElementById('shortcut-name');
                             const urlInput = document.getElementById('shortcut-url');
-                            const name = nameInput.value;
-                            const url = urlInput.value;
+                            const name = nameInput.value.trim();
+                            const url = urlInput.value.trim();
                             if (UIUtils.validators.notEmpty(name) && UIUtils.validators.maxLength(name, 50) && UIUtils.validators.url(url)) {
-                                DataHelpers.getCollection(state, 'shortcuts').push({ id: crypto.randomUUID(), name, url });
+                                state.shortcuts.push({ id: crypto.randomUUID(), name, url });
                                 saveState();
                                 renderCallback();
+                                return true;
                             } else {
                                 UIUtils.showToast('Please enter a valid name and URL.');
                                 return false;
@@ -335,7 +337,7 @@ function initializePage() {
             // Validate and regenerate IDs for core collections if necessary
             ['apps', 'notes', 'shortcuts'].forEach(key => {
                 (dataToRestore[key] || []).forEach(item => {
-                    if (item.id && item.id.length < 20) {
+                    if (item && (!item.id || String(item.id).length < 20)) {
                         item.id = crypto.randomUUID();
                         regeneratedCount++;
                     }
@@ -401,8 +403,27 @@ function initializePage() {
         const originalSaveState = ctx.saveState;
         saveState = () => { originalSaveState(); };
 
-        DOMHelpers.setupTextareaAutoResize(DOMElements.editAppUrls);
-        DOMHelpers.setupTextareaAutoResize(DOMElements.editAppEscalation);
+        // Normalize collections and legacy numeric/missing IDs on load
+        let idsNormalized = false;
+        ['apps', 'notes', 'shortcuts'].forEach(key => {
+            if (!Array.isArray(state[key])) {
+                state[key] = [];
+                idsNormalized = true;
+            }
+            state[key].forEach(item => {
+                if (item && (item.id === undefined || item.id === null || item.id === '')) {
+                    item.id = crypto.randomUUID();
+                    idsNormalized = true;
+                } else if (item && typeof item.id !== 'string') {
+                    item.id = String(item.id);
+                    idsNormalized = true;
+                }
+            });
+        });
+        if (idsNormalized) saveState();
+
+        DOMHelpers.setupTextareaAutoResize(DOMElements.editAppUrls, 56);
+        DOMHelpers.setupTextareaAutoResize(DOMElements.editAppEscalation, 56);
 
         // Inject SVG Icons
         DOMElements.addShortcutBtnMenu.innerHTML = UIUtils.SVGIcons.plus;

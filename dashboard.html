@@ -13,19 +13,21 @@
             overflow: hidden !important;
         }
         .app-container, .panel {
-            height: 100%;
+            flex: 1;
+            min-height: 0;
+            height: auto;
             display: flex;
             flex-direction: column;
             overflow: hidden !important;
         }
         /* Edge Sidebar Guard: Do not increase form-control or btn sizing to 44px. They must remain compact for the sidebar layout. */
         .form-control, .btn, .btn-icon, .icon-btn, select, input, textarea {
-            min-height: 32px;
-            transition: all 0.3s ease-in-out;
+            min-height: 28px;
+            transition: background-color 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease, transform 0.12s ease;
         }
 
         .btn-icon, .icon-btn {
-            min-width: 32px;
+            min-width: 26px;
         }
 
         /* Target buttons and inputs above text editor */
@@ -45,13 +47,15 @@
 
         #edit-app-urls,
         #edit-app-escalation {
-            min-height: 32px;
-            height: 32px;
+            min-height: 28px;
+            max-block-size: 56px;
+            overflow-y: auto;
             padding: 2px 4px;
             font-size: 0.75rem;
         }
 
         #notepad-header {
+            flex-shrink: 0;
             margin-bottom: 4px;
         }
 
@@ -68,18 +72,31 @@
                 50% { transform: translateY(-5px); }
             }
             .empty-state-icon { animation: float 3s ease-in-out infinite; }
-            #app-details-container:not(.hidden) { animation: slideInUp 0.3s ease-out; }
+            #app-details-container:not(.hidden) { animation: slideInUp 0.2s ease-out; }
         }
-        /* Edge Sidebar Guard: Force compact layouts to maximize vertical space */
+        /* Edge Sidebar Guard: Force compact layouts to maximize vertical space with zero page scroll */
         .main-content {
             padding: 0.25rem !important;
             gap: 0.25rem !important;
-            height: 100% !important;
+            flex: 1 1 0 !important;
+            min-height: 0 !important;
+            height: auto !important;
+            overflow: hidden !important;
             display: flex !important;
             flex-direction: column !important;
         }
+        .section-header-wrapper,
+        #app-select-group,
+        #app-empty-state {
+            flex-shrink: 0;
+        }
+        #app-details-container {
+            flex-shrink: 0;
+            max-height: 165px;
+            overflow-y: auto;
+        }
         .form-group {
-            margin-bottom: 0.25rem !important;
+            margin-bottom: 0.2rem !important;
         }
         .form-group label {
             margin-bottom: 0.1rem !important;
@@ -89,17 +106,27 @@
             margin-bottom: 0.1rem !important;
         }
         .shortcuts-container {
+            flex-shrink: 0;
             gap: 0.25rem !important;
+            max-height: 112px;
+            overflow-y: auto;
+            align-content: start;
         }
         .notepad-wrapper {
-            min-height: 33.33vh !important;
-            flex-grow: 1 !important;
+            flex: 1 1 0 !important;
+            min-height: 96px !important;
+            margin-bottom: 0 !important;
+            overflow: hidden !important;
             display: flex !important;
             flex-direction: column !important;
         }
         .notepad-editor {
-            flex-grow: 1 !important;
-            height: 100% !important;
+            flex: 1 1 0 !important;
+            min-height: 0 !important;
+            height: auto !important;
+            max-block-size: none !important;
+            field-sizing: fixed !important;
+            overflow-y: auto !important;
             resize: none !important;
         }
 

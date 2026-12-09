@@ -729,16 +729,17 @@ export function initializePage() {
                         await UIPatterns.copyToClipboard(item.value, `Copied: ${item.name}`);
                     }
                 },
-                onDeleteClick: (item, renderCallback) => {
+                onDeleteClick: (item) => {
                     const collectionName = item.type === 'preset' ? 'Preset' : 'Password';
                     const stateKey = item.type === 'preset' ? 'generatorPresets' : 'quickCopyItems';
                     UIPatterns.confirmDelete(collectionName, item.name, () => {
                         const collection = state[stateKey];
-                        const index = collection.findIndex(i => i.id === item.id);
+                        if (!Array.isArray(collection)) return;
+                        const index = collection.findIndex(i => i && String(i.id) === String(item.id));
                         if (index > -1) {
                             collection.splice(index, 1);
                             saveState();
-                            renderCallback();
+                            initQuickActions();
                         }
                     });
                 },
