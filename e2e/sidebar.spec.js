@@ -280,6 +280,9 @@ test.describe('Microsoft Edge Sidebar MPA Suite', () => {
           shortcuts: [
             { id: 1710000000001, name: 'Legacy Numeric', url: 'https://legacy.example.com' },
             { name: 'No ID Shortcut', url: 'https://noid.example.com' },
+            { id: 'undefined', name: 'SMProd IME', url: 'https://smprod.example.com' },
+            { id: 'dup-id', name: 'Dup One', url: 'https://dup1.example.com' },
+            { id: 'dup-id', name: 'Dup Two', url: 'https://dup2.example.com' },
           ],
           ui: { selectedAppId: null },
         }));
@@ -287,7 +290,7 @@ test.describe('Microsoft Edge Sidebar MPA Suite', () => {
     });
 
     await page.goto('/dashboard.html');
-    await expect(page.locator('#shortcuts-container .shortcut-item')).toHaveCount(2);
+    await expect(page.locator('#shortcuts-container .shortcut-item')).toHaveCount(5);
 
     // Add a new shortcut via modal and verify modal closes automatically
     await page.locator('#add-shortcut-btn-menu').click();
@@ -297,18 +300,14 @@ test.describe('Microsoft Edge Sidebar MPA Suite', () => {
     await page.locator('#modal-content button', { hasText: 'Add' }).click();
 
     await expect.poll(async () => page.evaluate(() => document.getElementById('modal-overlay').open)).toBe(false);
-    await expect(page.locator('#shortcuts-container .shortcut-item')).toHaveCount(3);
+    await expect(page.locator('#shortcuts-container .shortcut-item')).toHaveCount(6);
     await expect(page.locator('#shortcuts-container')).toContainText('Q&A Portal');
     await expect(page.locator('#shortcuts-container')).not.toContainText('Q&amp;A');
 
-    // Delete newly added shortcut, legacy numeric-ID shortcut, and missing-ID shortcut
-    await page.locator('#shortcuts-container .shortcut-item', { hasText: 'Q&A Portal' }).locator('.delete-btn').click();
-    await expect(page.locator('#shortcuts-container .shortcut-item')).toHaveCount(2);
-
-    await page.locator('#shortcuts-container .shortcut-item', { hasText: 'Legacy Numeric' }).locator('.delete-btn').click();
-    await expect(page.locator('#shortcuts-container .shortcut-item')).toHaveCount(1);
-
-    await page.locator('#shortcuts-container .shortcut-item', { hasText: 'No ID Shortcut' }).locator('.delete-btn').click();
+    // Delete each shortcut including duplicate-ID, literal-"undefined"-ID, numeric-ID, and missing-ID items
+    for (const label of ['SMProd IME', 'Dup Two', 'Dup One', 'Q&A Portal', 'Legacy Numeric', 'No ID Shortcut']) {
+      await page.locator('#shortcuts-container .shortcut-item', { hasText: label }).locator('.delete-btn').click();
+    }
     await expect(page.locator('#shortcuts-container .shortcut-item')).toHaveCount(0);
 
     // Verify deletions persist after reload

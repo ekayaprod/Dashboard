@@ -513,7 +513,7 @@ textarea.form-control {
 }
 .btn-icon:active, .icon-btn:active { transform: scale(0.95); }
 .btn-icon:focus-visible, .icon-btn:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--bg-color), 0 0 0 4px var(--primary-color); border-radius: 2px; }
-.btn-icon svg, .icon-btn svg { width: 15px; height: 15px; }
+.btn-icon svg, .icon-btn svg { width: 15px; height: 15px; pointer-events: none; }
 
 .button-group { display: flex; gap: 0.4rem; flex-wrap: wrap; align-items: center; }
 
@@ -813,6 +813,19 @@ dialog.modal-overlay[open]::backdrop {
 }
 .shortcuts-container > .empty-state-container {
     grid-column: 1 / -1;
+    padding: 0.45rem 0.6rem;
+    flex-direction: row;
+    gap: 0.45rem;
+}
+.shortcuts-container > .empty-state-container .empty-state-icon {
+    width: 18px;
+    height: 18px;
+    margin-bottom: 0;
+    flex-shrink: 0;
+}
+.shortcuts-container > .empty-state-container .empty-state-text {
+    font-size: 0.75rem;
+    font-weight: 500;
 }
 .result-list {
     list-style: none;

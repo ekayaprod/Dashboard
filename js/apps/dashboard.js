@@ -5,7 +5,7 @@
 import '../core/app-nav.js';
 import { UIUtils, DOMHelpers, AppLifecycle, DataHelpers } from '../core/app-core.js';
 import { UIPatterns, NotepadManager, QuickListManager, SharedSettingsModal } from '../core/app-ui.js';
-import { DataValidator } from '../core/app-data.js';
+import { DataValidator, CsvManager } from '../core/app-data.js';
 
 /**
  * Initializes the Dashboard application.
@@ -68,10 +68,16 @@ function initializePage() {
             emptyMessage: "No shortcuts found. Add one from the Actions menu.",
             getItemName: (item) => item.name,
             getItemHref: (item) => item.url,
-            onDeleteClick: (item, renderCallback) => {
+            onDeleteClick: (item, renderCallback, index) => {
                 UIPatterns.confirmDelete('Shortcut', item.name, () => {
                     const shortcuts = state.shortcuts;
-                    const itemIndex = shortcuts.findIndex(s => s === item || (s && String(s.id) === String(item.id)));
+                    let itemIndex = shortcuts.indexOf(item);
+                    if (itemIndex === -1 && item && item.id !== undefined && item.id !== null) {
+                        itemIndex = shortcuts.findIndex(s => s && String(s.id) === String(item.id));
+                    }
+                    if (itemIndex === -1 && Number.isInteger(index) && index >= 0 && index < shortcuts.length) {
+                        itemIndex = index;
+                    }
                     if (itemIndex > -1) {
                         shortcuts.splice(itemIndex, 1);
                         saveState();
@@ -403,23 +409,31 @@ function initializePage() {
         const originalSaveState = ctx.saveState;
         saveState = () => { originalSaveState(); };
 
-        // Normalize collections and legacy numeric/missing IDs on load
+        // Normalize collections and legacy numeric/missing/duplicate IDs on load
         let idsNormalized = false;
         ['apps', 'notes', 'shortcuts'].forEach(key => {
             if (!Array.isArray(state[key])) {
                 state[key] = [];
                 idsNormalized = true;
             }
+            const seenIds = new Set();
             state[key].forEach(item => {
-                if (item && (item.id === undefined || item.id === null || item.id === '')) {
+                if (!item || typeof item !== 'object') return;
+                const raw = item.id === undefined || item.id === null ? '' : String(item.id).trim();
+                if (!raw || raw === 'undefined' || raw === 'null' || seenIds.has(raw)) {
                     item.id = crypto.randomUUID();
                     idsNormalized = true;
-                } else if (item && typeof item.id !== 'string') {
-                    item.id = String(item.id);
+                } else if (typeof item.id !== 'string') {
+                    item.id = raw;
                     idsNormalized = true;
                 }
+                seenIds.add(item.id);
             });
         });
+        if (state.ui && state.ui.selectedAppId !== null && state.ui.selectedAppId !== undefined && typeof state.ui.selectedAppId !== 'string') {
+            state.ui.selectedAppId = String(state.ui.selectedAppId);
+            idsNormalized = true;
+        }
         if (idsNormalized) saveState();
 
         DOMHelpers.setupTextareaAutoResize(DOMElements.editAppUrls, 56);

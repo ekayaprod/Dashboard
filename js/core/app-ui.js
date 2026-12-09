@@ -370,7 +370,6 @@ const NotepadManager = (() => {
 const QuickListManager = (() => {
     let config;
     let container;
-    let boundContainer = null;
     let boundAddBtn = null;
     let boundAddHandler = null;
 
@@ -405,6 +404,12 @@ const QuickListManager = (() => {
             nameElement.style.flexGrow = '1';
             nameElement.style.fontSize = '0.78rem';
             nameElement.style.cursor = 'pointer';
+            if (config.onItemClick) {
+                nameElement.addEventListener('click', (e) => {
+                    e.preventDefault();
+                    config.onItemClick(item);
+                });
+            }
         }
 
         const deleteBtn = document.createElement('button');
@@ -414,6 +419,11 @@ const QuickListManager = (() => {
         deleteBtn.setAttribute('aria-label', `Delete ${rawName}`);
         deleteBtn.innerHTML = UIUtils.SVGIcons.trash;
         deleteBtn.dataset.id = normalizedId;
+        deleteBtn.addEventListener('click', (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            config.onDeleteClick(item, render, index);
+        });
 
         div.appendChild(nameElement);
         div.appendChild(deleteBtn);
@@ -429,35 +439,6 @@ const QuickListManager = (() => {
         });
     };
 
-    const handleContainerClick = (e) => {
-        const itemElement = e.target.closest('.shortcut-item');
-        if (!itemElement) return;
-
-        const id = itemElement.dataset.id;
-        let item = id !== ''
-            ? config.items.find(i => i && i.id !== undefined && i.id !== null && String(i.id) === id)
-            : undefined;
-        if (!item && itemElement.dataset.index !== undefined) {
-            item = config.items[Number(itemElement.dataset.index)];
-        }
-        if (!item) return;
-
-        const deleteBtn = e.target.closest('.delete-btn');
-        if (deleteBtn) {
-            e.preventDefault();
-            e.stopPropagation();
-            config.onDeleteClick(item, render);
-            return;
-        }
-
-        const actionBtn = e.target.closest('.quick-action-btn');
-        if (actionBtn && config.onItemClick) {
-            e.preventDefault();
-            config.onItemClick(item);
-            return;
-        }
-    };
-
     return {
         init: (cfg) => {
             config = cfg;
@@ -468,12 +449,7 @@ const QuickListManager = (() => {
                 return;
             }
 
-            if (boundContainer) {
-                boundContainer.removeEventListener('click', handleContainerClick);
-            }
             container.replaceChildren();
-            container.addEventListener('click', handleContainerClick);
-            boundContainer = container;
 
             if (boundAddBtn && boundAddHandler) {
                 boundAddBtn.removeEventListener('click', boundAddHandler);
