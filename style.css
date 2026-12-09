@@ -809,6 +809,14 @@ dialog.modal-overlay[open]::backdrop {
     grid-template-columns: 1fr 1fr;
     gap: 0.25rem;
 }
+.shortcuts-container > .empty-state-container {
+    grid-column: 1 / -1;
+}
+.result-list {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+}
 .shortcut-item {
     display: flex;
     align-items: center;
@@ -1539,20 +1547,22 @@ dialog.modal-overlay[open]::backdrop {
 }
 
 @keyframes staggeredFadeInUp {
-    from { opacity: 0; transform: translateY(10px); }
+    from { opacity: 0; transform: translateY(6px); }
     to { opacity: 1; transform: translateY(0); }
 }
-.result-list li, .shortcut-item, .list-item {
-    opacity: 0; /* Ensure hidden before animation */
-    animation: staggeredFadeInUp 0.3s ease-out forwards;
+@media (prefers-reduced-motion: no-preference) {
+    .result-list li, .shortcut-item, .list-item {
+        opacity: 0;
+        animation: staggeredFadeInUp 0.2s ease-out both;
+    }
+    @supports (animation-delay: calc(sibling-index() * 0.02s)) {
+        .result-list li, .shortcut-item, .list-item {
+            animation-delay: min(calc(sibling-index() * 0.02s), 0.16s);
+        }
+    }
+    @supports not (animation-delay: calc(sibling-index() * 0.02s)) {
+        .result-list li:nth-child(n), .shortcut-item:nth-child(n), .list-item:nth-child(n) {
+            animation-delay: 0.04s;
+        }
+    }
 }
-.result-list li:nth-child(1), .shortcut-item:nth-child(1), .list-item:nth-child(1) { animation-delay: 0.05s; }
-.result-list li:nth-child(2), .shortcut-item:nth-child(2), .list-item:nth-child(2) { animation-delay: 0.1s; }
-.result-list li:nth-child(3), .shortcut-item:nth-child(3), .list-item:nth-child(3) { animation-delay: 0.15s; }
-.result-list li:nth-child(4), .shortcut-item:nth-child(4), .list-item:nth-child(4) { animation-delay: 0.2s; }
-.result-list li:nth-child(5), .shortcut-item:nth-child(5), .list-item:nth-child(5) { animation-delay: 0.25s; }
-.result-list li:nth-child(6), .shortcut-item:nth-child(6), .list-item:nth-child(6) { animation-delay: 0.3s; }
-.result-list li:nth-child(7), .shortcut-item:nth-child(7), .list-item:nth-child(7) { animation-delay: 0.35s; }
-.result-list li:nth-child(8), .shortcut-item:nth-child(8), .list-item:nth-child(8) { animation-delay: 0.4s; }
-.result-list li:nth-child(9), .shortcut-item:nth-child(9), .list-item:nth-child(9) { animation-delay: 0.45s; }
-.result-list li:nth-child(10), .shortcut-item:nth-child(10), .list-item:nth-child(10) { animation-delay: 0.5s; }
