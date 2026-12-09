@@ -102,6 +102,28 @@ jobs:
           cp ./*.html style.css _site/
           cp wordbanks/*.json _site/wordbanks/
           find js/core js/apps js/workers -maxdepth 1 -name '*.js' ! -name '*.test.js' -exec sh -c 'for f; do cp "$f" "_site/$f"; done' _ {} +
+          REV="${GITHUB_SHA::8}" node -e '
+            const fs = require("node:fs");
+            const path = require("node:path");
+            const rev = process.env.REV || "dev";
+            const walk = (dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap((d) => {
+              const p = path.join(dir, d.name);
+              return d.isDirectory() ? walk(p) : [p];
+            });
+            for (const file of walk("_site")) {
+              if (file.endsWith(".html")) {
+                let s = fs.readFileSync(file, "utf8");
+                s = s.replace(/(href="style\.css)(")/g, `$1?v=${rev}$2`);
+                s = s.replace(/(src="js\/[^"]+\.js)(")/g, `$1?v=${rev}$2`);
+                fs.writeFileSync(file, s);
+              } else if (file.endsWith(".js")) {
+                let s = fs.readFileSync(file, "utf8");
+                s = s.replace(/((?:import|from)\s+[\x27"])(\.{1,2}\/[^\x27"]+\.js)([\x27"])/g, `$1$2?v=${rev}$3`);
+                s = s.replace(/(new URL\([\x27"])(\.{1,2}\/[^\x27"]+\.js)([\x27"])/g, `$1$2?v=${rev}$3`);
+                fs.writeFileSync(file, s);
+              }
+            }
+          '
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v5
         with:
