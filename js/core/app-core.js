@@ -352,7 +352,7 @@ const UIUtils = (() => {
                     try {
                         data = await response.json();
                     } catch (e) {
-                        throw new Error(`Invalid JSON response: ${e.message}`);
+                        throw new Error(`Invalid JSON response: ${e.message}`, { cause: e });
                     }
 
                     if (validator && typeof validator === 'function') {
@@ -440,17 +440,15 @@ const UIUtils = (() => {
         const load = () => {
             const rawData = localStorage.getItem(key);
             if (!rawData) {
-                return { ...defaults, version };
+                return { ...structuredClone(defaults), version };
             }
 
             let data;
             parseJSON(rawData,
                 (parsed) => {
                     data = parsed;
-                    if (data.version !== version) {
-                    }
                 },
-                (err) => {
+                () => {
                     if (onCorruption) {
                         try {
                             onCorruption();
@@ -460,12 +458,12 @@ const UIUtils = (() => {
                     }
                     localStorage.setItem(`${key}_corrupted_${Date.now()}`, rawData);
                     _showModal('Data Corruption Detected', '<p>Your saved data was corrupted and has been reset. A backup was saved.</p>', [{label: 'OK'}]);
-                    data = { ...defaults };
+                    data = structuredClone(defaults);
                 }
             );
             
             if (data && !data.version) data.version = version;
-            return data || { ...defaults, version };
+            return data || { ...structuredClone(defaults), version };
         };
 
         const save = (state) => {
@@ -491,9 +489,34 @@ const UIUtils = (() => {
      * Hides the global modal overlay.
      * @private
      */
+    const _ensureDialogLightDismiss = (dialog) => {
+        if (!dialog || dialog._lightDismissBound) return;
+        dialog._lightDismissBound = true;
+        dialog.addEventListener('close', () => {
+            document.body.classList.remove('modal-open');
+        });
+        if (typeof HTMLDialogElement !== 'undefined' && !('closedBy' in HTMLDialogElement.prototype)) {
+            const isOutside = (e) => {
+                const r = dialog.getBoundingClientRect();
+                return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom;
+            };
+            let pressedOutside = false;
+            dialog.addEventListener('pointerdown', (e) => { pressedOutside = isOutside(e); });
+            dialog.addEventListener('pointerup', (e) => {
+                if (pressedOutside && isOutside(e) && dialog.open) dialog.close();
+            });
+        }
+    };
+
     const _hideModal = () => {
         const modalOverlay = document.getElementById('modal-overlay');
-        if (modalOverlay) modalOverlay.style.display = 'none';
+        if (modalOverlay) {
+            if (typeof modalOverlay.close === 'function') {
+                if (modalOverlay.open) modalOverlay.close();
+            } else {
+                modalOverlay.style.display = 'none';
+            }
+        }
         document.body.classList.remove('modal-open');
     };
 
@@ -509,15 +532,17 @@ const UIUtils = (() => {
         const modalOverlay = document.getElementById('modal-overlay');
         const modalContent = document.getElementById('modal-content');
         if (!modalOverlay || !modalContent) return;
-        
+
         document.body.classList.add('modal-open');
-        modalContent.innerHTML = `<h3>${escapeHTML(title)}</h3><div>${contentHtml}</div><div class="modal-actions"></div>`;
+        modalContent.innerHTML = `<h3 id="modal-title">${escapeHTML(title)}</h3><div>${contentHtml}</div><div class="modal-actions"></div>`;
         const actionsContainer = modalContent.querySelector('.modal-actions');
 
-        actions.forEach(action => {
+        actions.forEach((action, idx) => {
             const btn = document.createElement('button');
+            btn.type = 'button';
             btn.className = `btn ${action.class || ''}`;
             btn.textContent = action.label;
+            if (idx === 0) btn.autofocus = true;
             btn.onclick = () => {
                 if (action.callback) {
                     if (!action.callback()) return;
@@ -526,7 +551,13 @@ const UIUtils = (() => {
             };
             actionsContainer.appendChild(btn);
         });
-        modalOverlay.style.display = 'flex';
+
+        if (typeof modalOverlay.showModal === 'function') {
+            _ensureDialogLightDismiss(modalOverlay);
+            if (!modalOverlay.open) modalOverlay.showModal();
+        } else {
+            modalOverlay.style.display = 'flex';
+        }
     };
 
     /**
@@ -544,24 +575,47 @@ const UIUtils = (() => {
     };
 
     /**
-     * Displays a temporary toast notification.
+     * Displays a temporary toast notification in the top layer via Popover API.
      * Automatically dismisses after 3 seconds.
      *
      * @param {string} message - The message to display.
+     * @param {number} [duration=3000] - Auto-dismiss duration in milliseconds.
      */
     const showToast = (function() {
         let activeTimer = null;
-        return function(message) {
+        return function(message, duration = 3000) {
             const toast = document.getElementById('toast');
             if (!toast) return;
             if (activeTimer) clearTimeout(activeTimer);
 
-            toast.innerHTML = `<span>${escapeHTML(message)}</span>`;
+            const span = document.createElement('span');
+            span.textContent = String(message ?? '');
+            toast.replaceChildren(span);
+
+            if (typeof document.ariaNotify === 'function') {
+                document.ariaNotify(String(message ?? ''));
+            }
+
+            if (typeof toast.showPopover === 'function' && toast.hasAttribute('popover')) {
+                try {
+                    if (!toast.matches(':popover-open')) toast.showPopover();
+                } catch {
+                    // Ignore InvalidStateError if already open or disconnected
+                }
+            }
             toast.classList.add('show');
+
             activeTimer = setTimeout(() => {
                 toast.classList.remove('show');
+                if (typeof toast.hidePopover === 'function' && toast.hasAttribute('popover')) {
+                    try {
+                        if (toast.matches(':popover-open')) toast.hidePopover();
+                    } catch {
+                        // Ignore if already closed
+                    }
+                }
                 activeTimer = null;
-            }, 3000);
+            }, duration);
         };
     })();
 
@@ -617,6 +671,12 @@ const DOMHelpers = (() => {
          */
         setupTextareaAutoResize: (textarea, maxHeight = 300) => {
             if (!textarea) return;
+            if (typeof CSS !== 'undefined' && typeof CSS.supports === 'function' && CSS.supports('field-sizing', 'content')) {
+                textarea.style.fieldSizing = 'content';
+                textarea.style.maxBlockSize = `${maxHeight}px`;
+                textarea._autoResize = () => {};
+                return;
+            }
             let rafId;
             const resize = () => {
                 if (rafId) cancelAnimationFrame(rafId);
@@ -832,29 +892,18 @@ const AppLifecycle = (() => {
          * });
          */
         onBootstrap: (initFn) => {
-            if (window.__BOOTSTRAP_READY) {
+            if (document.readyState === 'loading') {
+                document.addEventListener('DOMContentLoaded', initFn, { once: true });
+            } else {
                 initFn();
-                return;
             }
-
-            let bootstrapReady = false;
-            document.addEventListener('bootstrap:ready', () => {
-                bootstrapReady = true;
-                initFn();
-            });
-            setTimeout(() => {
-                if (!bootstrapReady && !window.__BOOTSTRAP_READY) {
-                    console.error('Bootstrap did not complete within 5 seconds');
-                    _showErrorBanner("Application Startup Timeout", "We couldn't load the application within 5 seconds. Please review the browser console for details.");
-                }
-            }, 5000);
         },
 
         /**
-         * Checks if the application bootstrap process is complete.
+         * Checks if the application DOM is ready.
          * @returns {boolean} True if ready.
          */
-        isReady: () => !!window.__BOOTSTRAP_READY,
+        isReady: () => document.readyState !== 'loading',
 
         /**
          * Initializes a page by loading state, caching DOM elements, and setting up auto-save.
@@ -898,7 +947,7 @@ const AppLifecycle = (() => {
             let stateWasMigrated = false;
             if (Array.isArray(state)) {
                 const oldData = state;
-                state = JSON.parse(JSON.stringify(defaultState));
+                state = structuredClone(defaultState);
                 
                 const dataKey = Object.keys(state).find(k => Array.isArray(state[k]));
                 if (dataKey) {
@@ -909,7 +958,7 @@ const AppLifecycle = (() => {
                 stateWasMigrated = true;
             } else if (!state || typeof state !== 'object') {
                  console.error(`[AppLifecycle] State for ${storageKey} is corrupt. Resetting to default.`);
-                 state = JSON.parse(JSON.stringify(defaultState));
+                 state = structuredClone(defaultState);
                  stateWasMigrated = true;
             } else if (!state.ui && defaultState.ui) {
                 state.ui = { ...defaultState.ui };
@@ -955,8 +1004,4 @@ const AppLifecycle = (() => {
     };
 })();
 
-window.UIUtils = UIUtils;
-window.DOMHelpers = DOMHelpers;
-window.AppLifecycle = AppLifecycle;
-window.DataHelpers = DataHelpers;
-window.DateUtils = DateUtils;
+export { UIUtils, DOMHelpers, AppLifecycle, DataHelpers, DateUtils };

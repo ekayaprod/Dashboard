@@ -1,15 +1,17 @@
 /**
- * mailto-app.js
- * MailTo Generator Application Logic (ES6 Module / Hybrid)
+ * mailto.js
+ * MailTo Generator Application Logic (Native ES Module)
  *
  * This module manages the MailTo Link Generator application, which allows users to:
  * 1. Create and edit mailto links with Subject, Body, CC, and BCC.
  * 2. Parse existing mailto links or uploaded .msg files.
  * 3. Organize templates in a folder structure (Library).
  * 4. Export/Import templates via CSV.
- *
- * It relies on global utilities like `AppLifecycle` for initialization and `UIUtils` for DOM manipulation.
  */
+import '../core/app-nav.js';
+import { UIUtils, DOMHelpers, AppLifecycle } from '../core/app-core.js';
+import { UIPatterns, ListRenderer, SharedSettingsModal } from '../core/app-ui.js';
+import { TreeUtils, CsvManager, DataValidator } from '../core/app-data.js';
 
 /**
  * Application configuration constants.
@@ -63,7 +65,7 @@ let currentFolderId = 'root';
  */
 function populateFolderSelect(selectEl, excludeId = null, includeCreateNew = false) {
     const folders = TreeUtils.getAllFolders(state.library);
-    selectEl.innerHTML = '';
+    selectEl.replaceChildren();
 
     if (includeCreateNew) {
         selectEl.appendChild(DOMHelpers.createOption('__CREATE_NEW__', '➕ &lt; Create New Folder &gt;', { isHTML: true }));
@@ -798,32 +800,4 @@ async function init() {
     });
 }
 
-// ============================================================================
-// BOOTSTRAP LOGIC
-// ============================================================================
-
-// Register the init function with the AppLifecycle.
-// Handles race conditions where the script might load before or after the bootstrap event.
-if (typeof AppLifecycle !== 'undefined') {
-    AppLifecycle.onBootstrap(init);
-} else {
-    // Fallback if AppLifecycle isn't loaded yet (rare race condition in modules)
-    if (window.__BOOTSTRAP_READY) {
-        init();
-    } else {
-        let bootstrapReady = false;
-        document.addEventListener('bootstrap:ready', () => {
-            bootstrapReady = true;
-            init();
-        });
-
-        setTimeout(() => {
-            if (!bootstrapReady && !window.__BOOTSTRAP_READY) {
-                console.error('Bootstrap did not complete within 5 seconds');
-                if (typeof AppLifecycle !== 'undefined' && AppLifecycle.showStartupError) {
-                    AppLifecycle.showStartupError("Application Startup Timeout", "The application failed to load within 5 seconds. Check the browser console for errors.");
-                }
-            }
-        }, 5000);
-    }
-}
+AppLifecycle.onBootstrap(init);

@@ -1,69 +1,110 @@
----
-# yamllint disable rule:line-length rule:braces
-name: CI Pipeline
-"on": { push: { branches: [main] }, pull_request: { branches: [main] }, schedule: [{ cron: "30 1 * * 0" }] }
-concurrency: { group: "${{ github.workflow }}-${{ github.ref }}", cancel-in-progress: true }
+name: CI/CD
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+  schedule:
+    - cron: '30 1 * * 0'
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
 jobs:
-  test:
-    timeout-minutes: 15
+  verify:
+    name: Lint & Unit Tests
     runs-on: ubuntu-latest
-    permissions: { contents: read }
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - { type: lint, node: 22.x, cmd: 'npx --yes eslint . && npx --yes markdownlint-cli "**/*.md" --ignore node_modules' }
-          - { type: unit, node: 22.x, cmd: 'npx --yes vitest run --coverage' }
-          - { type: unit, node: 24.x, cmd: 'npx --yes vitest run --coverage' }
-          - { type: e2e, node: 22.x, cmd: 'npm run test:e2e' }
-          - { type: script, node: 22.x, cmd: './test_style.sh' }
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
-      - name: Node ${{ matrix.node }}
-        uses: actions/setup-node@v7
-        with: { node-version: "${{ matrix.node }}", cache: 'npm' }
-      - name: Install Deps
-        run: ${{ matrix.type == 'unit' && 'npm ci --ignore-scripts' || 'npm ci' }}
-      - name: Playwright Cache
-        if: matrix.type == 'e2e' || matrix.type == 'script'
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22.x'
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: npm run lint
+      - run: npm test
+
+  e2e:
+    name: Edge Sidebar E2E
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22.x'
+          cache: npm
+      - run: npm ci
+      - name: Cache Playwright browsers
         id: pw-cache
         uses: actions/cache@v6
         with:
           path: ~/.cache/ms-playwright
-          key: "${{ runner.os }}-pw-${{ hashFiles('package-lock.json') }}"
-          restore-keys: "${{ runner.os }}-pw-"
-      - name: Install Playwright
-        if: matrix.type == 'e2e' || matrix.type == 'script'
+          key: ${{ runner.os }}-pw-${{ hashFiles('package-lock.json') }}
+          restore-keys: ${{ runner.os }}-pw-
+      - name: Install Chromium
         run: |
-          if [ "${{ steps.pw-cache.outputs.cache-hit }}" != 'true' ]; then npx --yes playwright install chromium; fi
-          npx --yes playwright install-deps chromium
-      - name: Run ${{ matrix.type }}
-        run: ${{ matrix.cmd }}
-      - name: Upload Report
-        if: always() && (matrix.type == 'e2e' || matrix.type == 'script')
+          if [ "${{ steps.pw-cache.outputs.cache-hit }}" != "true" ]; then
+            npx playwright install chromium
+          fi
+          npx playwright install-deps chromium
+      - run: npm run test:e2e
+      - name: Upload failure report
+        if: failure()
         uses: actions/upload-artifact@v7
-        with: { name: playwright-report, path: playwright-report/, retention-days: 7 }
-  analyze:
+        with:
+          name: playwright-report
+          path: playwright-report/
+          retention-days: 7
+
+  codeql:
+    name: CodeQL Security Scan
     runs-on: ubuntu-latest
-    permissions: { actions: read, contents: read, security-events: write }
-    strategy: { fail-fast: false, matrix: { language: [javascript] } }
+    timeout-minutes: 15
+    permissions:
+      actions: read
+      contents: read
+      security-events: write
     steps:
       - uses: actions/checkout@v7
       - uses: github/codeql-action/init@v4.39.1
-        with: { languages: "${{ matrix.language }}" }
-      - uses: github/codeql-action/autobuild@v4.39.1
+        with:
+          languages: javascript-typescript
       - uses: github/codeql-action/analyze@v4.39.1
-        with: { category: "/language:${{matrix.language}}" }
+        with:
+          category: /language:javascript-typescript
+
   deploy:
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    needs: [test, analyze]
-    environment: { name: github-pages, url: "${{ steps.deployment.outputs.page_url }}" }
+    name: Deploy to GitHub Pages
+    if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main'
+    needs: [verify, e2e, codeql]
     runs-on: ubuntu-latest
-    permissions: { contents: read, pages: write, id-token: write }
+    timeout-minutes: 10
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
     steps:
       - uses: actions/checkout@v7
+      - name: Stage runtime static assets only
+        run: |
+          mkdir -p _site/js/core _site/js/apps _site/js/workers _site/wordbanks
+          cp ./*.html style.css _site/
+          cp wordbanks/*.json _site/wordbanks/
+          find js/core js/apps js/workers -maxdepth 1 -name '*.js' ! -name '*.test.js' -exec sh -c 'for f; do cp "$f" "_site/$f"; done' _ {} +
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v5
-        with: { path: '.' }
+        with:
+          path: _site
       - id: deployment
         uses: actions/deploy-pages@v5

@@ -13,7 +13,7 @@ export default defineConfig({
       }
     },
     alias: {
-      '@': path.resolve(__dirname, './js')
+      '@': path.resolve(import.meta.dirname, './js')
     },
     exclude: ['e2e/**', 'node_modules/**'],
     coverage: {

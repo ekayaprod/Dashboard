@@ -3,37 +3,12 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="color-scheme" content="light dark">
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%233b82f6'/%3E%3Cpath d='M18 5L8 18h7l-1 9 10-13h-7l1-9z' fill='%23fff'/%3E%3C/svg%3E">
     <title>Lookup</title>
     <link rel="stylesheet" href="style.css">
     <style>
-        /* Accessibility & Fluid UX Enhancements */
-        /* Edge Sidebar Guard overrides standard 44px targets to 32px for compact layout. */
-        .form-control, .btn, .btn-icon, .icon-btn, select, input, textarea {
-            min-height: 32px;
-            transition: all 0.3s ease-in-out;
-        }
-
-        .btn-icon, .icon-btn {
-            min-width: 32px;
-        }
-
-        :focus-visible {
-            outline: none !important;
-            box-shadow: 0 0 0 2px var(--bg-color), 0 0 0 4px var(--primary-color) !important;
-            border-radius: 2px;
-        }
-
-        @media (max-width: 480px) {
-            .form-control, .btn, .btn-icon, .icon-btn, select, input, textarea {
-                min-height: 32px;
-            }
-            .btn-icon, .icon-btn {
-                min-width: 32px;
-            }
-            #search-input {
-                min-height: 32px;
-            }
-        }
+        /* Page-specific transitions & glassmorphism */
         @media (prefers-reduced-motion: no-preference) {
             .btn:active, .btn-icon:active, .icon-btn:active { transform: scale(0.98); }
 
@@ -43,18 +18,28 @@
             }
 
             .result-list li {
+                --stagger-step: 0.05s;
                 transition: transform 0.3s ease-in-out, box-shadow 0.3s ease-in-out, border-color 0.3s ease-in-out;
                 opacity: 0;
-                animation: slideInFade 0.3s ease-out forwards;
+                animation: slideInFade 0.3s ease-out both;
             }
 
-            /* Staggering fade in for first few list items to fix The Lifeless Transition */
-            .result-list li:nth-child(1) { animation-delay: 0.05s; }
-            .result-list li:nth-child(2) { animation-delay: 0.1s; }
-            .result-list li:nth-child(3) { animation-delay: 0.15s; }
-            .result-list li:nth-child(4) { animation-delay: 0.2s; }
-            .result-list li:nth-child(5) { animation-delay: 0.25s; }
-            .result-list li:nth-child(n+6) { animation-delay: 0.3s; }
+            /* Modern stagger using sibling-index(), capped at 0.3s */
+            @supports (animation-delay: calc(sibling-index() * 0.05s)) {
+                .result-list li {
+                    animation-delay: min(calc(sibling-index() * var(--stagger-step)), 0.3s);
+                }
+            }
+
+            /* Fallback for browsers without sibling-index() */
+            @supports not (animation-delay: calc(sibling-index() * 0.05s)) {
+                .result-list li:nth-child(1) { animation-delay: 0.05s; }
+                .result-list li:nth-child(2) { animation-delay: 0.1s; }
+                .result-list li:nth-child(3) { animation-delay: 0.15s; }
+                .result-list li:nth-child(4) { animation-delay: 0.2s; }
+                .result-list li:nth-child(5) { animation-delay: 0.25s; }
+                .result-list li:nth-child(n+6) { animation-delay: 0.3s; }
+            }
 
             .result-list li:hover {
                 transform: translateY(-1px);
@@ -96,19 +81,12 @@
         .search-controls {
             padding: var(--spacing-sm);
             margin-bottom: var(--spacing-sm);
-            background-color: rgba(255, 255, 255, 0.4);
+            background-color: var(--glass-surface-bg);
             backdrop-filter: blur(8px);
             -webkit-backdrop-filter: blur(8px);
-            border: 1px solid rgba(226, 232, 240, 0.5);
+            border: 1px solid var(--glass-border-subtle);
             border-radius: 0.75rem;
             box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05);
-        }
-
-        @media (prefers-color-scheme: dark) {
-            .search-controls {
-                background-color: rgba(31, 41, 55, 0.4);
-                border-color: rgba(75, 85, 99, 0.5);
-            }
         }
 
         /* Target 4: Scroll-to-Top fluid transitions */
@@ -127,6 +105,7 @@
     </style>
 </head>
 <body class="lookup-page">
+    <app-nav></app-nav>
 
     <div class="app-container">
         <div class="panel">
@@ -171,18 +150,14 @@
         </div>
     </div>
 
-    <div id="toast" class="toast"></div>
-    <div id="modal-overlay" class="modal-overlay">
+    <div id="toast" class="toast" popover="manual" role="status" aria-live="polite"></div>
+    <dialog id="modal-overlay" class="modal-overlay" closedby="any" aria-labelledby="modal-title">
         <div id="modal-content" class="modal-content"></div>
-    </div>
+    </dialog>
     
     <!-- Scroll to Top Button -->
     <button id="scroll-to-top" class="scroll-to-top-btn" title="Back to Top" aria-label="Back to Top">↑</button>
 
-    <!-- 
-      CRITICAL: Bootstrap script must be at the END of the body.
-      It loads the Navbar HTML and all JS dependencies in parallel.
-    -->
-    <script src="js/bootstrap.js"></script>
+    <script type="module" src="js/apps/lookup.js"></script>
 </body>
 </html>

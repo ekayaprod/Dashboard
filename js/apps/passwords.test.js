@@ -1,11 +1,13 @@
 import { screen, fireEvent } from '@testing-library/dom';
 import { describe, it, expect, vi, beforeAll, beforeEach, afterEach } from 'vitest';
-import fs from 'fs';
-import path from 'path';
+import { UIUtils, DOMHelpers, AppLifecycle } from '../core/app-core.js';
+import { ListRenderer, QuickListManager, SharedSettingsModal } from '../core/app-ui.js';
 
 describe('js/apps/passwords.js', () => {
-    let dom;
     let renderListMock;
+    let PasswordLogic;
+    let PasswordUI;
+    let initializePage;
 
     const setupMocks = () => {
         document.body.innerHTML = `
@@ -29,7 +31,7 @@ describe('js/apps/passwords.js', () => {
             <div id="results-list"></div>
             <button id="btn-settings"></button>
             <div id="toast"></div>
-            <div id="modal-overlay"></div>
+            <dialog id="modal-overlay"></dialog>
             <div id="modal-content"></div>
             <div class="accordion">
                 <button id="custom-gen-header"></button>
@@ -40,71 +42,34 @@ describe('js/apps/passwords.js', () => {
             <span id="seasonal-range-inline"></span>
         `;
 
-        window.AppLifecycle = {
-            onBootstrap: (cb) => { window._initPage = cb; },
-            initPage: async (config) => {
-                return {
-                    elements: window.DOMHelpers.cacheElements(config.requiredElements).elements,
-                    state: config.defaultState,
-                    saveState: vi.fn()
-                };
-            },
-            showStartupError: vi.fn()
-        };
+        vi.spyOn(AppLifecycle, 'initPage').mockImplementation(async (config) => ({
+            elements: DOMHelpers.cacheElements(config.requiredElements).elements,
+            state: structuredClone(config.defaultState),
+            saveState: vi.fn()
+        }));
+        vi.spyOn(AppLifecycle, 'showStartupError').mockImplementation(() => {});
 
-        window.UIUtils = {
-            fetchJSON: vi.fn().mockResolvedValue({ wordBank: { "LongWord": ["test"], "Object": ["obj"] } }),
-            getRandomInt: (max) => 0, // Deterministic for testing
-            capitalize: (s) => s.charAt(0).toUpperCase() + s.slice(1),
-            escapeHTML: (s) => s,
-            generateId: () => '123',
-            showToast: vi.fn(),
-            validators: { notEmpty: () => true, maxLength: () => true },
-            SVGIcons: { plus: '+', copy: 'c', settings: 's' }
-        };
+        vi.spyOn(UIUtils, 'fetchJSON').mockResolvedValue({ wordBank: { "LongWord": ["test"], "Object": ["obj"] } });
+        vi.spyOn(UIUtils, 'getRandomInt').mockImplementation(() => 0);
+        vi.spyOn(UIUtils, 'showToast').mockImplementation(() => {});
 
-        renderListMock = vi.fn().mockImplementation(() => {});
-        window.ListRenderer = {
-            renderList: renderListMock
-        };
+        renderListMock = vi.spyOn(ListRenderer, 'renderList').mockImplementation(() => {});
+        vi.spyOn(QuickListManager, 'init').mockImplementation(() => {});
+        vi.spyOn(SharedSettingsModal, 'init').mockImplementation(() => {});
 
-        window.DOMHelpers = {
-             cacheElements: (ids) => {
-                 const elements = {};
-                 ids.forEach(id => {
-                     const key = id.replace(/-(\w)/g, (m, c) => c.toUpperCase());
-                     elements[key] = document.getElementById(id);
-                 });
-                 return { elements, allFound: true };
-             },
-             createOption: (value, text, { disabled = false, selected = false, title = "", isHTML = false } = {}) => {
-                 const opt = document.createElement('option');
-                 opt.value = value;
-                 if (isHTML) opt.innerHTML = text;
-                 else opt.textContent = text;
-                 if (disabled) opt.disabled = true;
-                 if (selected) opt.selected = true;
-                 if (title) opt.title = title;
-                 return opt;
-             }
-        };
-
-        window.QuickListManager = { init: vi.fn() };
-        window.SharedSettingsModal = { init: vi.fn() };
-        window.DataValidator = { hasDuplicate: () => false };
-        window.UIPatterns = { copyToClipboard: vi.fn(), confirmDelete: vi.fn() };
+        Object.assign(window, { UIUtils, DOMHelpers, AppLifecycle, ListRenderer, PasswordLogic, PasswordUI, _initPage: initializePage });
     };
 
-    beforeAll(() => {
-        setupMocks();
-        const scriptPath = path.resolve(__dirname, './passwords.js');
-        let scriptContent = fs.readFileSync(scriptPath, 'utf8');
-        // Expose helpers
-        scriptContent += '; window.PasswordLogic = PasswordLogic; window.PasswordUI = PasswordUI;';
-        new Function(scriptContent)();
+    beforeAll(async () => {
+        vi.spyOn(AppLifecycle, 'onBootstrap').mockImplementation(() => {});
+        const mod = await import('./passwords.js');
+        PasswordLogic = mod.PasswordLogic;
+        PasswordUI = mod.PasswordUI;
+        initializePage = mod.initializePage;
     });
 
     beforeEach(() => {
+        vi.restoreAllMocks();
         setupMocks();
     });
 

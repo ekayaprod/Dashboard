@@ -1,9 +1,11 @@
 // ============================================================================
-// PAGE-SPECIFIC LOGIC: Dashboard (index.html)
+// PAGE-SPECIFIC LOGIC: Dashboard (dashboard.html)
 // Handles Applications, Shortcuts, and local settings
 // ============================================================================
-
-AppLifecycle.onBootstrap(initializePage);
+import '../core/app-nav.js';
+import { UIUtils, DOMHelpers, AppLifecycle, DataHelpers } from '../core/app-core.js';
+import { UIPatterns, NotepadManager, QuickListManager, SharedSettingsModal } from '../core/app-ui.js';
+import { DataValidator } from '../core/app-data.js';
 
 /**
  * Initializes the Dashboard application.
@@ -59,7 +61,7 @@ function initializePage() {
      * Uses the global `QuickListManager` to render shortcuts and handle add/delete actions.
      */
     const initQuickList = () => {
-        window.QuickListManager.init({
+        QuickListManager.init({
             container: DOMElements.shortcutsContainer,
             items: DataHelpers.getCollection(state, 'shortcuts'),
             emptyMessage: "No shortcuts found. Add one from the Actions menu.",
@@ -110,8 +112,8 @@ function initializePage() {
     const renderAppDropdown = () => {
         const appSelect = DOMElements.appSelect;
         const selectedValue = appSelect.value;
-        appSelect.innerHTML = '<option value="">-- Select Application --</option>';
-        const sortedApps = [...DataHelpers.getCollection(state, 'apps')].sort((a,b) => a.name.localeCompare(b.name));
+        appSelect.replaceChildren(new Option('-- Select Application --', ''));
+        const sortedApps = DataHelpers.getCollection(state, 'apps').toSorted((a, b) => a.name.localeCompare(b.name));
         sortedApps.forEach(app => { appSelect.add(new Option(app.name, app.id)); });
 
         if (selectedValue && sortedApps.some(app => app.id === selectedValue)) {
@@ -369,25 +371,20 @@ function initializePage() {
             }
         };
 
-        if (window.SharedSettingsModal) {
-            window.SharedSettingsModal.init({
-                buttonId: 'btn-settings',
-                appName: APP_CONFIG.NAME,
-                state: state,
-                pageSpecificDataHtml: pageDataHtml,
-                onModalOpen: onModalOpen,
-                onRestoreCallback: onRestore,
-                itemValidators: {
-                    apps: APP_CONFIG.APP_CSV_HEADERS,
-                    notes: ['id', 'title', 'content'],
-                    shortcuts: ['id', 'name', 'url'],
-                    ui: []
-                }
-            });
-        } else {
-            console.error("SharedSettingsModal not found.");
-            DOMElements.btnSettings.disabled = true;
-        }
+        SharedSettingsModal.init({
+            buttonId: 'btn-settings',
+            appName: APP_CONFIG.NAME,
+            state: state,
+            pageSpecificDataHtml: pageDataHtml,
+            onModalOpen: onModalOpen,
+            onRestoreCallback: onRestore,
+            itemValidators: {
+                apps: APP_CONFIG.APP_CSV_HEADERS,
+                notes: ['id', 'title', 'content'],
+                shortcuts: ['id', 'name', 'url'],
+                ui: []
+            }
+        });
     };
 
     /**
@@ -516,7 +513,7 @@ function initializePage() {
         }
 
         setTimeout(() => {
-            const notepadRestored = window.NotepadManager && window.NotepadManager.didRestore;
+            const notepadRestored = NotepadManager.didRestore;
             if (restoredApp && !notepadRestored) {
                     UIUtils.showToast('Session restored successfully.');
             }
@@ -568,15 +565,7 @@ function initializePage() {
             if (!ctx) return;
 
             initDashboardPageSpecific(ctx, APP_CONFIG);
-
-            if (typeof window.NotepadManager?.init === 'function') {
-                window.NotepadManager.init(ctx);
-            } else {
-                console.error("NotepadManager.init not found.");
-                if (typeof AppLifecycle !== 'undefined' && AppLifecycle.showStartupError) {
-                    AppLifecycle.showStartupError("Application Failed to Load", "The core Notepad module failed to load.");
-                }
-            }
+            NotepadManager.init(ctx);
 
         } catch (err) {
             console.error("Unhandled exception during initialization:", err);
@@ -586,3 +575,5 @@ function initializePage() {
         }
     })();
 }
+
+AppLifecycle.onBootstrap(initializePage);

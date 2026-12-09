@@ -1,6 +1,10 @@
 // ============================================================================
 // PAGE-SPECIFIC LOGIC: Passwords (passwords.html)
 // ============================================================================
+import '../core/app-nav.js';
+import { UIUtils, DOMHelpers, AppLifecycle } from '../core/app-core.js';
+import { UIPatterns, ListRenderer, QuickListManager, SharedSettingsModal } from '../core/app-ui.js';
+import { DataValidator } from '../core/app-data.js';
 
 const APP_CONFIG = {
     NAME: 'passwords',
@@ -117,7 +121,7 @@ const DEFAULT_STATE = {
     settings: {}
 };
 
-const PasswordLogic = {
+export const PasswordLogic = {
     getCurrentSeason: () => {
         const now = new Date();
         const currentYear = now.getFullYear();
@@ -303,7 +307,7 @@ const PasswordLogic = {
     }
 };
 
-const PasswordUI = {
+export const PasswordUI = {
     toggleAccordion: (e, domElements) => {
         if (e) {
             if (e.target.closest('button') && e.currentTarget.id === 'custom-gen-header' && e.target.id !== 'accordion-toggle') {
@@ -403,7 +407,7 @@ const PasswordUI = {
         if (!select) return;
 
         const currentVal = parseInt(select.value, 10);
-        select.innerHTML = ''; // Clear
+        select.replaceChildren();
 
         select.appendChild(DOMHelpers.createOption("-1", "Random Chain"));
 
@@ -539,7 +543,7 @@ const PasswordSettings = {
             initQuickActionsCallback();
         };
 
-        window.SharedSettingsModal.init({
+        SharedSettingsModal.init({
             buttonId: 'btn-settings',
             appName: APP_CONFIG.NAME,
             state: state,
@@ -558,7 +562,7 @@ const PasswordSettings = {
 
 AppLifecycle.onBootstrap(initializePage);
 
-function initializePage() {
+export function initializePage() {
     (async () => {
         try {
         const ctx = await AppLifecycle.initPage({
@@ -600,16 +604,12 @@ function initializePage() {
         const loadWordBank = async () => {
             if (memoryWordBank !== null) return true;
             try {
-                const controller = new AbortController();
-                const timeoutId = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS);
-
                 const data = await UIUtils.fetchJSON(
                     'wordbanks/wordbank-base.json',
-                    { signal: controller.signal },
+                    { signal: AbortSignal.timeout(FETCH_TIMEOUT_MS) },
                     (d) => d && typeof d.wordBank === 'object'
                 );
 
-                clearTimeout(timeoutId);
                 memoryWordBank = data.wordBank;
                 return true;
             } catch (err) {
@@ -623,16 +623,11 @@ function initializePage() {
             if (seasonKey === 'standard') return null;
             if (seasonalCache[seasonKey]) return seasonalCache[seasonKey];
             try {
-                const controller = new AbortController();
-                const timeoutId = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS);
-
                 const seasonalBankData = await UIUtils.fetchJSON(
                     `wordbanks/wordbank-${seasonKey}.json`,
-                    { signal: controller.signal },
+                    { signal: AbortSignal.timeout(FETCH_TIMEOUT_MS) },
                     (d) => d && typeof d.wordBank === 'object'
                 );
-
-                clearTimeout(timeoutId);
 
                 // Cache and use
                 seasonalCache[seasonKey] = seasonalBankData.wordBank;
@@ -667,7 +662,7 @@ function initializePage() {
             if (baseLoaded.status === 'rejected' || !baseLoaded.value) return false;
 
             // Start with Base Bank (Standard)
-            activeWordBank = JSON.parse(JSON.stringify(memoryWordBank));
+            activeWordBank = structuredClone(memoryWordBank);
 
             // Apply Seasonal Data if loaded successfully
             if (seasonalBank.status === 'fulfilled' && seasonalBank.value) {
@@ -715,7 +710,7 @@ function initializePage() {
                 ...quickCopy.map(q => ({ ...q, type: 'quickcopy' }))
             ];
 
-            window.QuickListManager.init({
+            QuickListManager.init({
                 container: DOMElements.quickActionsContainer,
                 items: combinedItems,
                 emptyMessage: "No quick actions yet.",
@@ -867,8 +862,8 @@ function initializePage() {
         }
 
         async function init() {
-            DOMElements.btnAddPreset.innerHTML = UIUtils.SVGIcons.plus + ' Save Settings';
-            DOMElements.btnAddQuickCopy.innerHTML = UIUtils.SVGIcons.plus + ' Add Static Password';
+            DOMElements.btnAddPreset.innerHTML = UIUtils.SVGIcons.plus + ' Preset';
+            DOMElements.btnAddQuickCopy.innerHTML = UIUtils.SVGIcons.plus + ' Static';
 
             PasswordUI.initAccordion(DOMElements);
 

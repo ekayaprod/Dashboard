@@ -1,8 +1,9 @@
 // ============================================================================
 // PAGE-SPECIFIC LOGIC: Calculator (calculator.html)
 // ============================================================================
-
-
+import '../core/app-nav.js';
+import { UIUtils, DOMHelpers, AppLifecycle, DateUtils } from '../core/app-core.js';
+import { SharedSettingsModal } from '../core/app-ui.js';
 
 /**
  * Initializes the Calculator application.
@@ -62,8 +63,7 @@ function initializePage() {
 
         const { elements: DOMElements, state, saveState } = ctx;
 
-        if (window.SharedSettingsModal) {
-            window.SharedSettingsModal.init({
+        SharedSettingsModal.init({
                 buttonId: 'btn-settings',
                 appName: APP_CONFIG.NAME,
                 state: state,
@@ -75,7 +75,6 @@ function initializePage() {
                     UIUtils.showToast('Calculator settings restored successfully.');
                 }
             });
-        }
 
         // --- CONSTANTS ---
         const CONSTANTS = {
@@ -395,7 +394,7 @@ function initializePage() {
             let shiftMinutesRemaining = shiftEndMinutes - Math.max(shiftStartMinutes, currentMinutes);
             
             if (shiftMinutesRemaining <= 0) {
-                DOMElements.calcInfoContent.innerHTML = '';
+                DOMElements.calcInfoContent.replaceChildren();
                 return;
             }
 
@@ -457,7 +456,7 @@ function initializePage() {
             if (hasUnmet || (currentCallTimeSoFar !== undefined && totalProductiveMinutes !== undefined)) {
                 DOMElements.calcInfoContent.innerHTML = html;
             } else {
-                DOMElements.calcInfoContent.innerHTML = '';
+                DOMElements.calcInfoContent.replaceChildren();
             }
         }
 
@@ -504,7 +503,11 @@ function initializePage() {
             const { totalProductiveMinutes, shiftStartMinutes, shiftEndMinutes, error } = getScheduleInfo(now);
 
             if (error || totalProductiveMinutes <= 0) {
-                 DOMElements.targetsGrid.innerHTML = `<div class="info-box info-box-danger" style="grid-column:1/-1">${error || COPY.ERRORS.INVALID}</div>`;
+                 const errBox = document.createElement('div');
+                 errBox.className = 'info-box info-box-danger';
+                 errBox.style.gridColumn = '1/-1';
+                 errBox.textContent = error || COPY.ERRORS.INVALID;
+                 DOMElements.targetsGrid.replaceChildren(errBox);
                  return;
             }
 
@@ -620,7 +623,11 @@ function initializePage() {
         });
 
         DOMElements.addCallTime.addEventListener('keydown', (e) => {
-            if (e.key === 'Enter') DOMElements.btnAddCallTime.click();
+            if (e.key === 'Enter') {
+                if (e.isComposing || e.keyCode === 229) return;
+                e.preventDefault();
+                DOMElements.btnAddCallTime.click();
+            }
         });
 
         DOMElements.currentCallTime.addEventListener('blur', () => {
@@ -637,7 +644,7 @@ function initializePage() {
          * Resets the application state to default values and updates the UI.
          */
         function handleResetData() {
-            state.ui = JSON.parse(JSON.stringify(defaultState.ui));
+            state.ui = structuredClone(defaultState.ui);
             updateInputsFromState();
             calculateDailyRatings();
             saveState();
@@ -720,21 +727,4 @@ function initializePage() {
     })();
 }
 
-// ============================================================================
-// BOOTSTRAP LOGIC
-// ============================================================================
-if (typeof AppLifecycle !== 'undefined') {
-    AppLifecycle.onBootstrap(initializePage);
-} else {
-    if (window.__BOOTSTRAP_READY) {
-        initializePage();
-    } else {
-        document.addEventListener('bootstrap:ready', () => {
-            if (typeof AppLifecycle !== 'undefined') {
-                AppLifecycle.onBootstrap(initializePage);
-            } else {
-                initializePage();
-            }
-        });
-    }
-}
+AppLifecycle.onBootstrap(initializePage);

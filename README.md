@@ -30,18 +30,19 @@ Every day, I faced a manual nightmare of context-switching between bloated enter
 
 ## 4. Under the Hood (Technical Architecture)
 
-The system is built on a strict **Shell Architecture**, where a master `index.html` file hosts independent applications sandboxed inside `iframe` environments. It operates entirely client-side, running pure ES6+ JavaScript.
+The system is a zero-build, offline-capable **Multi-Page Application (MPA)** powered by native **ES Modules** (`<script type="module">`), a shared **`<app-nav>` Web Component** (`js/core/app-nav.js`), and CSS **Cross-Document View Transitions** (`@view-transition { navigation: auto; }`).
 
 ### 🗺️ Structural Map
 
-* **`/js/apps/`**: The specialized micro-applications (e.g., calculator, dashboard) driving the localized workflow.
-* **`/js/core/`**: Foundational libraries for UI, data, and core application behavior.
-* **`/js/workers/`**: Dedicated Web Workers for computationally heavy asynchronous offloading.
-* **`/e2e/`**: End-to-end testing suite utilizing Playwright to validate critical operations.
+* **`/js/apps/`**: Specialized micro-applications (`dashboard.js`, `lookup.js`, `passwords.js`, `mailto.js`, `calculator.js`) imported directly as native ES modules.
+* **`/js/core/`**: Shared ES modules for core lifecycle/UI (`app-core.js`, `app-ui.js`, `app-data.js`) and the shared `<app-nav>` navigation custom element (`app-nav.js`).
+* **`/js/workers/`**: Dedicated Web Worker (`msg-worker.js` + `msg-reader.js`) for offloading binary `.msg` file parsing off the main thread.
+* **`/e2e/`**: Playwright end-to-end suite verifying all pages in Microsoft Edge Sidebar viewports (`380×850` and `320×800`).
 * **`/wordbanks/`**: Localized JSON datasets fueling the cryptographically secure passphrase generator.
 
-* **Bootstrapping Sequence:** The custom `js/bootstrap.js` acts as a centralized dependency loader, injecting core libraries (`js/core/app-core.js`, `js/core/app-ui.js`, `js/core/app-data.js`) synchronously before triggering a `bootstrap:ready` event, ensuring a rigid execution order.
-* **Asynchronous Offloading:** To prevent the UI thread from hanging during computationally heavy tasks, the `MailTo` application utilizes a dedicated Web Worker (`js/workers/msg-reader.js`) to parse binary `.msg` files in the background, returning clean JSON to the main thread.
+* **Native Module Loading:** Each HTML page loads its own ES module entry point directly so the browser's preload scanner resolves dependencies in parallel without any custom runtime loader or bundler.
+* **Native Top-Layer UI:** Modals use `<dialog closedby="any">` (`showModal()`) and toast notifications use `popover="manual"` + `ariaNotify()`, styled with `light-dark()`, `@container` queries, and `@starting-style` transitions.
+* **Asynchronous Offloading:** To prevent the UI thread from hanging during computationally heavy tasks, the `MailTo` application utilizes a dedicated Web Worker (`js/workers/msg-worker.js`) to parse binary `.msg` files in the background, returning clean JSON to the main thread.
 * **Decoupled State Management:** Applications like `Lookup` leverage asynchronous indexed keyword searches via `SearchHelper`, seamlessly handling custom URL templates for rapid hybrid querying against external knowledge bases.
 
 ## 5. Robustness & Integrity
@@ -62,18 +63,13 @@ By developing this personal tool, the impact on my individual workflow has been 
 
 ## 7. 🚀 Quick Start
 
-Welcome aboard! To boot the application locally:
-
-1. `cp .env.example .env` (Populate optional configuration variables).
-2. Open `index.html` directly in your browser.
+Welcome aboard! To boot the application locally, serve the repository root over HTTP (e.g., `npx serve .`) or open `index.html` directly in Microsoft Edge Sidebar.
 
 To run the local test suite and linting:
 
 ```bash
 npm ci
-npx --yes eslint .
-npx --yes markdownlint-cli "**/*.md" --ignore node_modules
-npm run test
-npm run test:coverage
+npm run lint
+npm test
 npm run test:e2e
 ```

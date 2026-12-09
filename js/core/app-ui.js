@@ -1,14 +1,16 @@
 /**
  * app-ui.js
  * High-level, reusable UI patterns and components.
- * Depends on: app-core.js
+ * Depends on: app-core.js, app-data.js
  */
+import { UIUtils, DOMHelpers, AppLifecycle, DataHelpers } from './app-core.js';
+import { BackupRestore } from './app-data.js';
 
 const UIPatterns = (() => {
     return {
         confirmDelete: (itemType, itemName, onConfirm) => {
             if (onConfirm) onConfirm();
-            UIUtils.showToast(`Deleted ${UIUtils.escapeHTML(itemName)}`);
+            UIUtils.showToast(`Deleted ${itemName}`);
         },
 
         confirmAction: (title, message, actionLabel, onConfirm) => {
@@ -73,7 +75,7 @@ const ListRenderer = (() => {
             }
 
             if (!append) {
-                container.innerHTML = '';
+                container.replaceChildren();
             }
 
             if ((!items || items.length === 0) && !append) {
@@ -199,7 +201,7 @@ const NotepadManager = (() => {
     
     const renderNotesData = () => {
         const noteSelect = DOMElements.noteSelect;
-        noteSelect.innerHTML = '';
+        noteSelect.replaceChildren();
 
         const notesCollection = DataHelpers.getCollection(state, 'notes');
         const hasNotes = notesCollection.length > 0;
@@ -245,9 +247,7 @@ const NotepadManager = (() => {
         DOMElements.noteSelect.addEventListener('mousedown', immediateSave);
         DOMElements.deleteNoteBtn.addEventListener('mousedown', immediateSave);
         
-        if (window.AppLifecycle && typeof window.AppLifecycle.registerSaveOnExit === 'function') {
-            window.AppLifecycle.registerSaveOnExit(immediateSave);
-        }
+        AppLifecycle.registerSaveOnExit(immediateSave);
 
         DOMElements.noteSelect.addEventListener('change', () => {
             activeNoteId = DOMElements.noteSelect.value;
@@ -459,7 +459,7 @@ const QuickListManager = (() => {
                 return;
             }
 
-            container.innerHTML = '';
+            container.replaceChildren();
             container.addEventListener('click', handleContainerClick);
             
             if (config.addNewButtonId && config.onAddNewClick) {
@@ -579,9 +579,4 @@ const SharedSettingsModal = (() => {
     };
 })();
 
-window.UIPatterns = UIPatterns;
-window.ListRenderer = ListRenderer;
-window.SearchHelper = SearchHelper;
-window.NotepadManager = NotepadManager;
-window.QuickListManager = QuickListManager;
-window.SharedSettingsModal = SharedSettingsModal;
+export { UIPatterns, ListRenderer, SearchHelper, NotepadManager, QuickListManager, SharedSettingsModal };

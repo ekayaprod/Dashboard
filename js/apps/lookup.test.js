@@ -1,39 +1,18 @@
 import { describe, it, expect, beforeAll, vi } from 'vitest'
 import { screen } from '@testing-library/dom'
-import fs from 'fs'
-import path from 'path'
+import { UIUtils, AppLifecycle } from '../core/app-core.js'
+import { UIPatterns } from '../core/app-ui.js'
 
 describe('js/apps/lookup.js - LookupHelpers', () => {
-  beforeAll(() => {
-    // 1. Load app-core.js to get UIUtils and other globals
-    const coreScriptPath = path.resolve(__dirname, '../core/app-core.js')
-    const coreScriptContent = fs.readFileSync(coreScriptPath, 'utf8')
-    new Function(coreScriptContent)()
+  beforeAll(async () => {
+    vi.spyOn(AppLifecycle, 'onBootstrap').mockImplementation(() => {})
+    vi.spyOn(UIPatterns, 'highlightSearchTerm').mockImplementation(
+      (text, term) => (term ? `HIGHLIGHT(${text})` : UIUtils.escapeHTML(text))
+    )
+    UIUtils.SVGIcons = { ...UIUtils.SVGIcons, copy: 'COPY_ICON', pencil: 'EDIT_ICON', trash: 'DELETE_ICON' }
 
-    // Overwrite with minimal mocks for unit testing if needed
-    window.UIUtils.SVGIcons = { copy: 'COPY_ICON', pencil: 'EDIT_ICON', trash: 'DELETE_ICON' };
-    window.UIPatterns = {
-      highlightSearchTerm: (text, term) => term ? `HIGHLIGHT(${text})` : window.UIUtils.escapeHTML(text),
-      confirmDelete: vi.fn()
-    };
-
-    // 2. Mock AppLifecycle to prevent initializePage from running
-    window.AppLifecycle = {
-      onBootstrap: vi.fn(),
-      initPage: vi.fn(),
-      isReady: () => true
-    }
-
-    // 3. Load lookup.js and expose LookupHelpers
-    const lookupScriptPath = path.resolve(__dirname, './lookup.js')
-    let lookupScriptContent = fs.readFileSync(lookupScriptPath, 'utf8')
-
-    // Append code to expose the local const LookupHelpers to window
-    lookupScriptContent += '; window.LookupHelpers = LookupHelpers;'
-    lookupScriptContent += '; if(typeof LookupRenderer !== "undefined") window.LookupRenderer = LookupRenderer;'
-    lookupScriptContent += '; if(typeof LookupCSV !== "undefined") window.LookupCSV = LookupCSV;'
-
-    new Function(lookupScriptContent)()
+    const { LookupHelpers, LookupRenderer, LookupCSV } = await import('./lookup.js')
+    Object.assign(window, { UIUtils, UIPatterns, AppLifecycle, LookupHelpers, LookupRenderer, LookupCSV })
   })
 
   describe('createEntry', () => {

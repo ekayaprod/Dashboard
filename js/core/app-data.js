@@ -3,6 +3,7 @@
  * State persistence, backup/restore, and validation logic.
  * Depends on: app-core.js
  */
+import { UIUtils } from './app-core.js';
 
 const BackupRestore = (() => {
     return {
@@ -573,8 +574,4 @@ const TreeUtils = (() => {
     };
 })();
 
-window.BackupRestore = BackupRestore;
-window.DataValidator = DataValidator;
-window.DataConverter = DataConverter;
-window.CsvManager = CsvManager;
-window.TreeUtils = TreeUtils;
+export { BackupRestore, DataValidator, DataConverter, CsvManager, TreeUtils };

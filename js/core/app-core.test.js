@@ -1,23 +1,24 @@
 import { describe, it, expect, beforeAll, beforeEach, afterEach, vi } from 'vitest'
-import fs from 'fs'
-import path from 'path'
+import { UIUtils, DOMHelpers, AppLifecycle, DataHelpers, DateUtils } from './app-core.js'
 
 describe('app-core.js', () => {
   beforeAll(() => {
-    // Load the script content
-    const scriptPath = path.resolve(__dirname, './app-core.js')
-    const scriptContent = fs.readFileSync(scriptPath, 'utf8')
-
-    // Execute the script in the global context
-    // Using new Function creates a function body.
-    // Variables declared with const/let are block-scoped to the function body,
-    // but assignments to window will persist globally.
-    const fn = new Function(scriptContent)
-    fn()
+    Object.assign(window, { UIUtils, DOMHelpers, AppLifecycle, DataHelpers, DateUtils })
   })
 
-  it('should expose UIUtils globally', () => {
-    expect(window.UIUtils).toBeDefined()
+  it('should export UIUtils', () => {
+    expect(UIUtils).toBeDefined()
+  })
+
+  it('UIUtils.readTextFile should return a Promise', async () => {
+    const file = new File(['hello world'], 'test.txt', { type: 'text/plain' })
+    await expect(UIUtils.readTextFile(file)).resolves.toBe('hello world')
+  })
+
+  it('UIUtils.readJSONFile should return a Promise', async () => {
+    const data = { foo: 'bar' }
+    const file = new File([JSON.stringify(data)], 'test.json', { type: 'application/json' })
+    await expect(UIUtils.readJSONFile(file)).resolves.toEqual(data)
   })
 
   it('should verify escapeHTML function', () => {

@@ -1,8 +1,12 @@
 // ============================================================================
 // PAGE-SPECIFIC LOGIC: Lookup (lookup.html)
 // ============================================================================
+import '../core/app-nav.js';
+import { UIUtils, DOMHelpers, AppLifecycle, DataHelpers } from '../core/app-core.js';
+import { UIPatterns, ListRenderer, SearchHelper, SharedSettingsModal } from '../core/app-ui.js';
+import { DataValidator, DataConverter, CsvManager } from '../core/app-data.js';
 
-const LookupHelpers = {
+export const LookupHelpers = {
     /**
      * Creates a new lookup entry object with default values.
      * @param {Object} partial - Partial entry object to merge with defaults.
@@ -91,9 +95,9 @@ const LOOKUP_ICONS = {
     check: '<svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" /></svg>'
 };
 
-const LookupRenderer = {
+export const LookupRenderer = {
     renderSkeletons: (container, count = 3) => {
-        container.innerHTML = '';
+        container.replaceChildren();
         const fragment = document.createDocumentFragment();
         for (let i = 0; i < count; i++) {
             const li = document.createElement('li');
@@ -192,7 +196,7 @@ const LookupRenderer = {
     }
 };
 
-const LookupCSV = {
+export const LookupCSV = {
     /**
      * Validates a row from a CSV import against existing items.
      * Checks for data validity and duplicates.
@@ -442,7 +446,7 @@ const LookupSettings = {
             UIUtils.showToast('Restored previous session');
         };
 
-        window.SharedSettingsModal.init({
+        SharedSettingsModal.init({
             buttonId: 'btn-settings',
             appName: config.NAME,
             state: state,
@@ -458,8 +462,6 @@ const LookupSettings = {
         });
     }
 };
-
-AppLifecycle.onBootstrap(initializePage);
 
 const APP_CONFIG = {
     NAME: 'lookup',
@@ -710,7 +712,7 @@ function initializePage() {
                     }
                 }
 
-                DOMElements.btnAddNewEntry.classList.toggle('hidden', isEditMode || itemsToRender.length > 0 || !lowerTerm);
+                DOMElements.btnAddNewEntry.classList.toggle('hidden', !isEditMode && (itemsToRender.length > 0 || !lowerTerm));
 
                 // Reset state for new search
                 currentMatches = itemsToRender;
@@ -729,7 +731,7 @@ function initializePage() {
                 }
 
                 DOMElements.customSearchSection.classList.remove('hidden');
-                container.innerHTML = '';
+                container.replaceChildren();
                 const fragment = document.createDocumentFragment();
 
                 searches.forEach(search => {
@@ -738,21 +740,21 @@ function initializePage() {
                     button.target = '_blank';
                     button.rel = 'noopener noreferrer';
 
-                    const escapedName = UIUtils.escapeHTML(search.name);
+                    const name = String(search.name ?? '');
 
                     if (!term) {
-                        button.textContent = `Search ${escapedName} (enter a term first)`;
+                        button.textContent = `Search ${name} (enter a term first)`;
                         button.classList.add('button-disabled-link');
                         button.removeAttribute('href');
                     } else {
                         const validation = LookupHelpers.validateSearchUrl(search.urlTemplate);
                         if (!validation.valid) {
-                            button.textContent = `Search ${escapedName} (URL is invalid)`;
+                            button.textContent = `Search ${name} (URL is invalid)`;
                             button.classList.add('button-disabled-link');
                             button.removeAttribute('href');
                         } else {
                             const finalUrl = search.urlTemplate.replace(/\{query\}/ig, encodeURIComponent(term));
-                            button.textContent = `Search "${UIUtils.escapeHTML(term)}" in ${escapedName}`;
+                            button.textContent = `Search "${term}" in ${name}`;
                             button.classList.remove('button-disabled-link');
                             button.href = finalUrl;
                         }
@@ -1166,3 +1168,5 @@ function initializePage() {
         }
     })();
 }
+
+AppLifecycle.onBootstrap(initializePage);

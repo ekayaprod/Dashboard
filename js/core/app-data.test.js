@@ -1,25 +1,10 @@
 import { describe, it, expect, beforeAll, vi, afterEach } from 'vitest'
-import fs from 'fs'
-import path from 'path'
+import { UIUtils } from './app-core.js'
+import { BackupRestore, DataValidator, DataConverter, CsvManager, TreeUtils } from './app-data.js'
 
 describe('app-data.js Tests', () => {
   beforeAll(() => {
-    // 1. Load Core (Dependency)
-    const corePath = path.resolve(__dirname, './app-core.js')
-    const coreContent = fs.readFileSync(corePath, 'utf8')
-    new Function(coreContent)()
-
-    // 2. Load Data (Target)
-    const dataPath = path.resolve(__dirname, './app-data.js')
-    const dataContent = fs.readFileSync(dataPath, 'utf8')
-    new Function(dataContent)()
-
-    // Mock UIUtils.readTextFile if not already mocked
-    // app-core.js defines UIUtils using a closure, so we can't easily spy on internal methods
-    // but we can replace the method on the global object if exposed, or mock the underlying UIUtils
-
-    // UIUtils is exposed on window.UIUtils
-    // We can spy on window.UIUtils.readTextFile
+    Object.assign(window, { UIUtils, BackupRestore, DataValidator, DataConverter, CsvManager, TreeUtils })
   })
 
   afterEach(() => {
